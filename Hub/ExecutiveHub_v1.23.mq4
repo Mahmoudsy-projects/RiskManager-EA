@@ -92,7 +92,7 @@ input int   DefaultPath2Width  = 2;
 input color DefaultLine2Color  = clrBlue;     // v1.21: Line 2 default color
 input int   DefaultLine2Width  = 3;
 input int   PanelTopY          = 29;   // distance from the top of the chart - tuned by Mahmoud to line up with Risk Manager EA's own header row
-input int   PanelWidth         = 195;  // matches Risk Manager EA's own PW=195 exactly - FIX (v1.08, per Mahmoud's live test): now actually USED (see UsableChartWidth()) to reserve that much space on the right so the Hub's own centering/shrink math never lets it creep under RiskManager EA's own top-right panel on a narrow chart. Was previously just a documentation value with no code effect.
+input int   PanelWidth         = 195;  // Preferred right margin at 96 DPI. The visible EA can reserve more.
 input int   BtnHeight          = 22;
 input int   BtnGap             = 4;
 input int   MasterBtnWidth     = 58;   // 4 master buttons (Ind/Label/Draw/Theme) v1.17 (FEAT-052) side by side must fit PanelWidth
@@ -370,18 +370,17 @@ void EnsureHubLabelsSeed()
    LoadHubLabels();
 }
 
-// فونت دکمه با طول متن کوچک می‌شود (عرض دکمه بر مبنای ۱۱ کاراکتر GOLDEN ZONE تنظیم شده): ۷ تا ۱۱ کاراکتر، بعد متناسب، حداقل ۵.
-int HubLabelFontSize(string t)
+int hubDpi=96, hubHeight=22, hubTop=29, hubPad=4, hubWidth=0, hubChartH=0;
+
+int HubDpi()
 {
-   // v1.16: فونت بر اساس عرض واقعی دکمه (g_effLabelBtnWidth) و طول متن. تخمین Arial Bold حروف بزرگ ≈ 0.9 x اندازه‌ی فونت پیکسل
-   // برای هر کاراکتر، با ۶ پیکسل حاشیه؛ از ۷ شروع و تا حداقل ۵ کم می‌شود. نام‌هایی که با فونت ۵ هم جا نشوند در لبه‌ی دکمه بریده نمایش داده
-   // می‌شوند (با عرض پیش‌فرض ۵۲، حدود ۱۰ کاراکتر با فونت ۵ جا می‌شود - نه ۲۰).
-   int n = StringLen(t);
-   int w = (g_effLabelBtnWidth > 0) ? g_effLabelBtnWidth : LabelBtnWidth;
-   double avail = (double)(w - 6);
-   int fs = 7;
-   while(fs > 5 && (double)n * 0.9 * (double)fs > avail) fs--;
-   return(fs);
+   int value=(int)TerminalInfoInteger(TERMINAL_SCREEN_DPI);
+   return (value>=72 && value<=480) ? value : 96;
+}
+
+int HubPx(int px)
+{
+   return (int)MathRound(px*hubDpi/96.0);
 }
 
 //--- نام دکمه‌ی مادر Indicator — پایه‌ی هاب اجرایی؛ ابزارهای زیرش (POC،
@@ -1157,6 +1156,12 @@ void CheckHubIntegrity()
       ApplyLabelsMinimizedState();
       ApplyIndicatorsMinimizedState();
       ApplyThemeMinimizedState();   // v1.17 (FEAT-052)
+      ChartRedraw();
+   }
+   else if(hubDpi!=HubDpi() || hubWidth!=UsableChartWidth() ||
+           hubChartH!=ChartGetInteger(0,CHART_HEIGHT_IN_PIXELS,0))
+   {
+      PositionButtons();
       ChartRedraw();
    }
 }
@@ -2714,7 +2719,7 @@ void CreateButtons()
       ObjectCreate(0, BTN_MASTER_DRAW, OBJ_BUTTON, 0, 0, 0);
       ObjectSetInteger(0, BTN_MASTER_DRAW, OBJPROP_CORNER, CORNER_LEFT_UPPER);
       ObjectSetInteger(0, BTN_MASTER_DRAW, OBJPROP_XSIZE, g_effMasterBtnWidth);
-      ObjectSetInteger(0, BTN_MASTER_DRAW, OBJPROP_YSIZE, BtnHeight);
+      ObjectSetInteger(0, BTN_MASTER_DRAW, OBJPROP_YSIZE, hubHeight);
       ObjectSetInteger(0, BTN_MASTER_DRAW, OBJPROP_FONTSIZE, 7);
       ObjectSetInteger(0, BTN_MASTER_DRAW, OBJPROP_COLOR, clrWhite);
       HubSetBg(BTN_MASTER_DRAW, HubClrMaster());
@@ -2728,7 +2733,7 @@ void CreateButtons()
       ObjectCreate(0, BTN_MASTER_LABELS, OBJ_BUTTON, 0, 0, 0);
       ObjectSetInteger(0, BTN_MASTER_LABELS, OBJPROP_CORNER, CORNER_LEFT_UPPER);
       ObjectSetInteger(0, BTN_MASTER_LABELS, OBJPROP_XSIZE, g_effMasterBtnWidth);
-      ObjectSetInteger(0, BTN_MASTER_LABELS, OBJPROP_YSIZE, BtnHeight);
+      ObjectSetInteger(0, BTN_MASTER_LABELS, OBJPROP_YSIZE, hubHeight);
       ObjectSetInteger(0, BTN_MASTER_LABELS, OBJPROP_FONTSIZE, 7);
       ObjectSetInteger(0, BTN_MASTER_LABELS, OBJPROP_COLOR, clrWhite);
       HubSetBg(BTN_MASTER_LABELS, HubClrMaster());
@@ -2742,7 +2747,7 @@ void CreateButtons()
       ObjectCreate(0, BTN_MASTER_INDICATOR, OBJ_BUTTON, 0, 0, 0);
       ObjectSetInteger(0, BTN_MASTER_INDICATOR, OBJPROP_CORNER, CORNER_LEFT_UPPER);
       ObjectSetInteger(0, BTN_MASTER_INDICATOR, OBJPROP_XSIZE, g_effMasterBtnWidth);
-      ObjectSetInteger(0, BTN_MASTER_INDICATOR, OBJPROP_YSIZE, BtnHeight);
+      ObjectSetInteger(0, BTN_MASTER_INDICATOR, OBJPROP_YSIZE, hubHeight);
       ObjectSetInteger(0, BTN_MASTER_INDICATOR, OBJPROP_FONTSIZE, 7);
       ObjectSetInteger(0, BTN_MASTER_INDICATOR, OBJPROP_COLOR, clrWhite);
       HubSetBg(BTN_MASTER_INDICATOR, HubClrMaster());
@@ -2787,7 +2792,7 @@ void CreateOneButton(string name, string text, color bg)
       ObjectCreate(0, name, OBJ_BUTTON, 0, 0, 0);
       ObjectSetInteger(0, name, OBJPROP_CORNER, CORNER_LEFT_UPPER);
       ObjectSetInteger(0, name, OBJPROP_XSIZE, g_effBtnWidth);
-      ObjectSetInteger(0, name, OBJPROP_YSIZE, BtnHeight);
+      ObjectSetInteger(0, name, OBJPROP_YSIZE, hubHeight);
       ObjectSetInteger(0, name, OBJPROP_FONTSIZE, 7);
       ObjectSetString(0, name, OBJPROP_TEXT, text);
       ObjectSetInteger(0, name, OBJPROP_COLOR, clrWhite);
@@ -2819,7 +2824,7 @@ void PositionButtons()
    //--- CHARTEVENT_CHART_CHANGE handler that already calls PositionButtons().
    //--- FIX (v1.08): UsableChartWidth() (not the raw chart width) - keeps
    //--- Hub's centering out of RiskManager EA's reserved top-right zone.
-   int chartWidth = UsableChartWidth();
+   int chartWidth = hubWidth;
    int contentWidth = PanelContentWidth();
    int xStart = MathMax(0, (chartWidth - contentWidth) / 2);
 
@@ -2829,31 +2834,31 @@ void PositionButtons()
    //--- resize repositioned the master buttons but never actually shrank
    //--- them. This is what makes the shrink apply live on resize.
    ObjectSetInteger(0, BTN_MASTER_INDICATOR, OBJPROP_XDISTANCE, xStart);
-   ObjectSetInteger(0, BTN_MASTER_INDICATOR, OBJPROP_YDISTANCE, PanelTopY);
+   ObjectSetInteger(0, BTN_MASTER_INDICATOR, OBJPROP_YDISTANCE, hubTop);
    ObjectSetInteger(0, BTN_MASTER_INDICATOR, OBJPROP_XSIZE, g_effMasterBtnWidth);
    ObjectSetInteger(0, BTN_MASTER_LABELS, OBJPROP_XDISTANCE, xStart + 1 * (g_effMasterBtnWidth + g_effBtnGap));
-   ObjectSetInteger(0, BTN_MASTER_LABELS, OBJPROP_YDISTANCE, PanelTopY);
+   ObjectSetInteger(0, BTN_MASTER_LABELS, OBJPROP_YDISTANCE, hubTop);
    ObjectSetInteger(0, BTN_MASTER_LABELS, OBJPROP_XSIZE, g_effMasterBtnWidth);
    ObjectSetInteger(0, BTN_MASTER_DRAW, OBJPROP_XDISTANCE, xStart + 2 * (g_effMasterBtnWidth + g_effBtnGap));
-   ObjectSetInteger(0, BTN_MASTER_DRAW, OBJPROP_YDISTANCE, PanelTopY);
+   ObjectSetInteger(0, BTN_MASTER_DRAW, OBJPROP_YDISTANCE, hubTop);
    ObjectSetInteger(0, BTN_MASTER_DRAW, OBJPROP_XSIZE, g_effMasterBtnWidth);
    // v1.17 (FEAT-052): دکمه‌ی مادر چهارم Theme
    ObjectSetInteger(0, BTN_MASTER_THEME, OBJPROP_XDISTANCE, xStart + 3 * (g_effMasterBtnWidth + g_effBtnGap));
-   ObjectSetInteger(0, BTN_MASTER_THEME, OBJPROP_YDISTANCE, PanelTopY);
+   ObjectSetInteger(0, BTN_MASTER_THEME, OBJPROP_YDISTANCE, hubTop);
    ObjectSetInteger(0, BTN_MASTER_THEME, OBJPROP_XSIZE, g_effMasterBtnWidth);
 
    //--- BUG-FIX (v1.06) - per Mahmoud: grid must sit to the RIGHT of the 3
    //--- master buttons, not below them - the old "below" layout wasted a
    //--- full row of width next to the master buttons whenever the grid was
    //--- wider than 3 buttons. Grid row 0 now shares the master row's own Y
-   //--- (PanelTopY); grid row 1 sits directly under row 0 - only 2 total
+   //--- (hubTop); grid row 1 sits directly under row 0 - only 2 total
    //--- row-heights tall instead of 3 (1 master row + 2 grid rows before).
    //--- چون فقط یکی از سه‌تا کشو (Indicator/Label/Draw) هم‌زمان باز می‌مونه
    //--- (mutual exclusion)، گرید هیچ‌وقت با گرید دیگه‌ای هم‌زمان دیده
    //--- نمی‌شه، پس همه از همون gridXStart/gridRow0Y/gridRow1Y استفاده می‌کنن.
    int gridXStart = xStart + 4 * (g_effMasterBtnWidth + g_effBtnGap);   // v1.17 (FEAT-052): ۴ دکمه‌ی مادر (قبلاً ۳)
-   int gridRow0Y = PanelTopY;
-   int gridRow1YTools = gridRow0Y + BtnHeight + g_effBtnGap;
+   int gridRow0Y = hubTop;
+   int gridRow1YTools = gridRow0Y + hubHeight + g_effBtnGap;
    int gridRow1YLabels = gridRow1YTools;  // v1.16: ردیف دوم گرید لیبل = ردیف دوم بلوک چپ (ارتفاع Master) - قبلاً با LabelBtnHeight=18 یک ردیف بالاتر بود
 
    // v1.14 (اصلاح): دکمه‌ی Measure - دقیقاً توی فضای خالیِ ردیف۱ (زیر سه دکمه‌ی مادر
@@ -2903,14 +2908,6 @@ void PositionButtons()
          ObjectSetInteger(0, en, OBJPROP_XSIZE, w);
       }
    }
-   // v1.16: هر ۱۸ دکمه دقیقاً ارتفاع Master؛ فونت با عرض مؤثر فعلی (که با کوچک‌شدن چارت عوض می‌شود) دوباره تنظیم می‌شود.
-   // برای SP2L/BTB که عرضشان از بلوک Master می‌آید، فونت بر مبنای همان عرض واقعی است.
-   for(int li = 0; li < LABEL_COUNT; li++)
-   {
-      string ln = LabelButtonName(li);
-      ObjectSetInteger(0, ln, OBJPROP_YSIZE, BtnHeight);
-      ObjectSetInteger(0, ln, OBJPROP_FONTSIZE, HubLabelFontSize(LabelList[li]));
-   }
 
    //--- ۹ دکمه‌ی اندیکاتور، شبکه‌ی ۲ردیفی، سمت راست ۳ دکمه‌ی مادر
    string indicatorBtns[9] = {BTN_POC, BTN_WMAP, BTN_SOB, BTN_NYE, BTN_MTFCP,
@@ -2926,6 +2923,7 @@ void PositionButtons()
 
    Theme_PositionButtons(gridXStart, gridRow0Y, gridRow1YTools, xStart);   // v1.17 (FEAT-052): ۷ تم + Original (۲ ردیف × ۴ ستون)
 
+   HubFitButtons();
    UpdateHubBackground();
 }
 
@@ -2996,8 +2994,15 @@ int ComputeContentWidth(int btnW, int masterW, int gap, int labelW)
 //+------------------------------------------------------------------+
 int UsableChartWidth()
 {
-   int rawWidth = (int)ChartGetInteger(0, CHART_WIDTH_IN_PIXELS, 0);
-   return(MathMax(0, rawWidth - PanelWidth));
+   int raw=(int)ChartGetInteger(0,CHART_WIDTH_IN_PIXELS,0);
+   int room=raw-MathMin(raw/2,MathMax(0,HubPx(PanelWidth)));
+   // v112 may be minimized or fitted to a smaller chart.
+   if(ObjectFind(0,"RM9_TITLEBAR")==0)
+   {
+      int left=(int)ObjectGetInteger(0,"RM9_TITLEBAR",OBJPROP_XDISTANCE);
+      if(left>0 && left<raw) room=MathMin(room,left-HubPx(4));
+   }
+   return MathMax(0,room);
 }
 
 //+------------------------------------------------------------------+
@@ -3011,41 +3016,33 @@ int UsableChartWidth()
 //+------------------------------------------------------------------+
 void RecomputeEffectiveSizes()
 {
-   //--- FIX (v1.08): UsableChartWidth() (not the raw chart width) - see its
-   //--- own comment above for why.
-   int chartWidth = UsableChartWidth();
-   int fullWidth = ComputeContentWidth(BtnWidth, MasterBtnWidth, BtnGap, LabelBtnWidth);
-
-   //--- FIX (v1.08, Item 2 follow-up): available is now the SMALLER of (a)
-   //--- the hard off-screen-prevention margin (chartWidth - 8, as before -
-   //--- this floor never changes regardless of HubMaxWidthFraction, so the
-   //--- panel can never actually run off the visible chart even if
-   //--- HubMaxWidthFraction is set to 1.0) and (b) Mahmoud's own target
-   //--- fraction of chart width - whichever is smaller wins, so the panel
-   //--- shrinks as soon as EITHER condition calls for it.
-   int hardMargin   = chartWidth - 8;
-   int targetMargin = (int)MathRound(chartWidth * HubMaxWidthFraction);
-   int available = MathMin(hardMargin, targetMargin);
-
-   if(chartWidth <= 0 || fullWidth <= available)
+   hubDpi=HubDpi();
+   hubWidth=UsableChartWidth();
+   hubChartH=(int)ChartGetInteger(0,CHART_HEIGHT_IN_PIXELS,0);
+   hubPad=MathMax(2,HubPx(4));
+   int available=MathMax(1,hubWidth-2*hubPad);
+   int full=MathMax(1,ComputeContentWidth(BtnWidth,MasterBtnWidth,BtnGap,LabelBtnWidth));
+   double scale=hubDpi/96.0;
+   double preferred=MathMin(scale,hubWidth*HubMaxWidthFraction/full);
+   // Keep the original soft minimums unless the chart itself is narrower.
+   int bw=MathMax(HubPx(BTNWIDTH_FLOOR),(int)MathRound(BtnWidth*preferred));
+   int mw=MathMax(HubPx(MASTERBTNWIDTH_FLOOR),(int)MathRound(MasterBtnWidth*preferred));
+   int lw=MathMax(HubPx(LABELBTNWIDTH_FLOOR),(int)MathRound(LabelBtnWidth*preferred));
+   int gap=MathMax(HubPx(BTNGAP_FLOOR),(int)MathRound(BtnGap*preferred));
+   double fit=MathMin(1.0,(double)available/MathMax(1,ComputeContentWidth(bw,mw,gap,lw)));
+   for(int pass=0;pass<16;pass++)
    {
-      g_effBtnWidth       = BtnWidth;
-      g_effMasterBtnWidth = MasterBtnWidth;
-      g_effBtnGap         = BtnGap;
-      g_effLabelBtnWidth  = LabelBtnWidth;
-      return;
+      g_effBtnWidth=MathMax(8,(int)MathFloor(bw*fit));
+      g_effMasterBtnWidth=MathMax(12,(int)MathFloor(mw*fit));
+      g_effLabelBtnWidth=MathMax(8,(int)MathFloor(lw*fit));
+      g_effBtnGap=MathMax(1,(int)MathFloor(gap*fit));
+      if(PanelContentWidth()<=available) break;
+      fit*=0.97;
    }
-
-   double ratio = (double)MathMax(available, 0) / (double)fullWidth;
-
-   int candidateBtnWidth       = (int)MathRound(BtnWidth * ratio);
-   int candidateMasterBtnWidth = (int)MathRound(MasterBtnWidth * ratio);
-   int candidateBtnGap         = (int)MathRound(BtnGap * ratio);
-
-   g_effBtnWidth       = (int)MathMax(BTNWIDTH_FLOOR, MathMin(BtnWidth, candidateBtnWidth));
-   g_effMasterBtnWidth = (int)MathMax(MASTERBTNWIDTH_FLOOR, MathMin(MasterBtnWidth, candidateMasterBtnWidth));
-   g_effBtnGap         = (int)MathMax(BTNGAP_FLOOR, MathMin(BtnGap, candidateBtnGap));
-   g_effLabelBtnWidth  = (int)MathMax(LABELBTNWIDTH_FLOOR, MathMin(LabelBtnWidth, (int)MathRound(LabelBtnWidth * ratio)));  // v1.16
+   int rows=(gDrawMinimized && gLabelsMinimized && gIndicatorsMinimized && gThemeMinimized) ? 1 : 2;
+   int gaps=(rows-1)*g_effBtnGap;
+   hubHeight=MathMax(6,MathMin(HubPx(BtnHeight),(hubChartH-2*hubPad-gaps)/rows));
+   hubTop=MathMax(hubPad,MathMin(HubPx(PanelTopY),hubChartH-hubPad-rows*hubHeight-gaps));
 }
 
 //+------------------------------------------------------------------+
@@ -3071,6 +3068,47 @@ int HubAllButtons(string &a[])
    a[n++] = BTN_POC; a[n++] = BTN_WMAP; a[n++] = BTN_SOB; a[n++] = BTN_NYE; a[n++] = BTN_MTFCP;
    a[n++] = BTN_EMA10; a[n++] = BTN_EMA20; a[n++] = BTN_EMA60; a[n++] = BTN_EMA240;
    return(n);
+}
+
+// MT4 already converts point sizes to physical pixels. Fit each actual
+// button after positioning, including the two extra labels and custom theme.
+void HubFitButtons()
+{
+   string names[];
+   int count=HubAllButtons(names);
+   for(int i=0;i<count;i++)
+   {
+      string n=names[i];
+      if(ObjectFind(0,n)<0) continue;
+      ObjectSetInteger(0,n,OBJPROP_YSIZE,hubHeight);
+      int w=(int)ObjectGetInteger(0,n,OBJPROP_XSIZE);
+      int avail=w-MathMin(HubPx(6),w/4);
+      int high=hubHeight-MathMin(HubPx(4),hubHeight/4);
+      string face=ObjectGetString(0,n,OBJPROP_FONT);
+      string txt=ObjectGetString(0,n,OBJPROP_TEXT);
+      // Visibility handlers can set these captions after positioning.
+      if(n==BTN_MASTER_DRAW) txt="Draw −";
+      if(n==BTN_MASTER_LABELS) txt="Label −";
+      if(n==BTN_MASTER_INDICATOR) txt="Ind −";
+      if(n==BTN_MASTER_THEME) txt="Theme −";
+      int pt=(n==BTN_HLINE || n==BTN_THEME_CUSTOM) ? 6 : 7;
+      for(int k=0;k<THEME_COUNT;k++)
+         if(n==Theme_BtnName(k)) { pt=8; break; }
+      for(;pt>1;pt--)
+      {
+         uint tw=0,th=0;
+         if(TextSetFont(face,-10*pt) && TextGetSize(txt,tw,th) && tw>0 && th>0)
+         {
+            if((int)tw<=avail && (int)th<=high) break;
+         }
+         else
+         {
+            double em=pt*hubDpi/72.0;
+            if(StringLen(txt)*em*0.75<=avail && em*1.4<=high) break;
+         }
+      }
+      ObjectSetInteger(0,n,OBJPROP_FONTSIZE,pt);
+   }
 }
 
 void HubDeleteShadows()
@@ -3121,34 +3159,34 @@ void UpdateHubBackground()
 {
    //--- FIX (v1.08): UsableChartWidth() (not the raw chart width) - see its
    //--- own comment above for why.
-   int chartWidth = UsableChartWidth();
+   int chartWidth = hubWidth;
    int contentWidth = PanelContentWidth();
    int xStart = MathMax(0, (chartWidth - contentWidth) / 2);
 
-   int pad = 4; // همون فاصله‌ای که بین ردیف‌ها هم هست (BtnGap=4) - یکدست
+   int pad = hubPad; // همون فاصله‌ای که بین ردیف‌ها هم هست (BtnGap=4) - یکدست
 
    int bgX = xStart - pad;
-   int bgY = PanelTopY - pad;
+   int bgY = hubTop - pad;
    int bgWidth = contentWidth + 2 * pad;
 
    //--- BUG-FIX (v1.06): گرید حالا کنار دکمه‌های مادره نه زیرشون - پس
    //--- ارتفاع کل همیشه ۲ ردیفه (ردیف۰ = هم‌سطح دکمه‌های مادر، ردیف۱ = فقط
    //--- زیر گرید)، نه ۳ ردیف (۱ ردیف مادر + ۲ ردیف گرید) مثل قبل. وقتی هیچ
    //--- کشویی باز نیست، فقط همون ۱ ردیف دکمه‌های مادر می‌مونه.
-   int row1HeightPx = BtnHeight + g_effBtnGap; // پیش‌فرض: Draw/Indicator
+   int row1HeightPx = hubHeight + g_effBtnGap; // پیش‌فرض: Draw/Indicator
    bool anyOpen = true;
    if(!gDrawMinimized)
-      row1HeightPx = BtnHeight + g_effBtnGap;
+      row1HeightPx = hubHeight + g_effBtnGap;
    else if(!gLabelsMinimized)
-      row1HeightPx = BtnHeight + g_effBtnGap;  // v1.16: دکمه‌های لیبل هم ارتفاع Master
+      row1HeightPx = hubHeight + g_effBtnGap;  // v1.16: دکمه‌های لیبل هم ارتفاع Master
    else if(!gIndicatorsMinimized)
-      row1HeightPx = BtnHeight + g_effBtnGap;
+      row1HeightPx = hubHeight + g_effBtnGap;
    else if(!gThemeMinimized)
-      row1HeightPx = BtnHeight + g_effBtnGap;   // v1.17 (FEAT-052)
+      row1HeightPx = hubHeight + g_effBtnGap;   // v1.17 (FEAT-052)
    else
       anyOpen = false;
 
-   int bgHeight = BtnHeight + pad; // فقط ردیف۰ (هم‌سطح دکمه‌های مادر)
+   int bgHeight = hubHeight + pad; // فقط ردیف۰ (هم‌سطح دکمه‌های مادر)
    if(anyOpen)
       bgHeight += row1HeightPx; // + ردیف۱ گرید
    //--- BUG-FIX (v1.07): Mahmoud reported the bottom edge sat flush against
@@ -3374,9 +3412,9 @@ void CreateLabelButtons()
          ObjectCreate(0, name, OBJ_BUTTON, 0, 0, 0);
          ObjectSetInteger(0, name, OBJPROP_CORNER, CORNER_LEFT_UPPER);
          ObjectSetInteger(0, name, OBJPROP_XSIZE, g_effLabelBtnWidth);  // v1.16
-         ObjectSetInteger(0, name, OBJPROP_YSIZE, BtnHeight);          // v1.16: ارتفاع Master
+         ObjectSetInteger(0, name, OBJPROP_YSIZE, hubHeight);          // v1.16: ارتفاع Master
          ObjectSetString(0, name, OBJPROP_TEXT, LabelList[i]);
-         ObjectSetInteger(0, name, OBJPROP_FONTSIZE, HubLabelFontSize(LabelList[i]));
+         ObjectSetInteger(0, name, OBJPROP_FONTSIZE, 7);
          ObjectSetInteger(0, name, OBJPROP_COLOR, clrWhite);
          ObjectSetString(0, name, OBJPROP_FONT, "Arial Bold");
          HubSetBg(name, CLR_INACTIVE_GRAY);
@@ -3774,7 +3812,7 @@ void Theme_CreateOneButton(string name, string text, int fontSize, string tip)
    ObjectCreate(0, name, OBJ_BUTTON, 0, 0, 0);
    ObjectSetInteger(0, name, OBJPROP_CORNER, CORNER_LEFT_UPPER);
    ObjectSetInteger(0, name, OBJPROP_XSIZE, g_effLabelBtnWidth);
-   ObjectSetInteger(0, name, OBJPROP_YSIZE, BtnHeight);
+   ObjectSetInteger(0, name, OBJPROP_YSIZE, hubHeight);
    ObjectSetString(0, name, OBJPROP_TEXT, text);
    ObjectSetInteger(0, name, OBJPROP_FONTSIZE, fontSize);
    ObjectSetString(0, name, OBJPROP_FONT, "Arial Bold");
@@ -3791,7 +3829,7 @@ void Theme_CreateButtons()
       ObjectCreate(0, BTN_MASTER_THEME, OBJ_BUTTON, 0, 0, 0);
       ObjectSetInteger(0, BTN_MASTER_THEME, OBJPROP_CORNER, CORNER_LEFT_UPPER);
       ObjectSetInteger(0, BTN_MASTER_THEME, OBJPROP_XSIZE, g_effMasterBtnWidth);
-      ObjectSetInteger(0, BTN_MASTER_THEME, OBJPROP_YSIZE, BtnHeight);
+      ObjectSetInteger(0, BTN_MASTER_THEME, OBJPROP_YSIZE, hubHeight);
       ObjectSetInteger(0, BTN_MASTER_THEME, OBJPROP_FONTSIZE, 7);
       ObjectSetInteger(0, BTN_MASTER_THEME, OBJPROP_COLOR, clrWhite);
       HubSetBg(BTN_MASTER_THEME, HubClrMaster());
@@ -3877,26 +3915,26 @@ void Theme_PositionButtons(int gridX, int row0Y, int row1Y, int masterX)
       ObjectSetInteger(0, nm, OBJPROP_XDISTANCE, x);
       ObjectSetInteger(0, nm, OBJPROP_YDISTANCE, y);
       ObjectSetInteger(0, nm, OBJPROP_XSIZE, tw);
-      ObjectSetInteger(0, nm, OBJPROP_YSIZE, BtnHeight);
+      ObjectSetInteger(0, nm, OBJPROP_YSIZE, hubHeight);
    }
    // v1.22: جایگاه ستون ۴م ردیف ۲ = Custom (۴۸٪) + S + R
    int slotX = gridX + 3 * (tw + g_effBtnGap);
-   int mg = 2;
+   int mg = MathMax(1,MathMin(HubPx(2),tw/10));
    int cW = tw * 48 / 100;
    int sW = (tw - cW - 2 * mg) / 2;
    int rW = tw - cW - sW - 2 * mg;
    ObjectSetInteger(0, BTN_THEME_CUSTOM, OBJPROP_XDISTANCE, slotX);
    ObjectSetInteger(0, BTN_THEME_CUSTOM, OBJPROP_YDISTANCE, row1Y);
    ObjectSetInteger(0, BTN_THEME_CUSTOM, OBJPROP_XSIZE, cW);
-   ObjectSetInteger(0, BTN_THEME_CUSTOM, OBJPROP_YSIZE, BtnHeight);
+   ObjectSetInteger(0, BTN_THEME_CUSTOM, OBJPROP_YSIZE, hubHeight);
    ObjectSetInteger(0, BTN_THEME_CSAVE, OBJPROP_XDISTANCE, slotX + cW + mg);
    ObjectSetInteger(0, BTN_THEME_CSAVE, OBJPROP_YDISTANCE, row1Y);
    ObjectSetInteger(0, BTN_THEME_CSAVE, OBJPROP_XSIZE, sW);
-   ObjectSetInteger(0, BTN_THEME_CSAVE, OBJPROP_YSIZE, BtnHeight);
+   ObjectSetInteger(0, BTN_THEME_CSAVE, OBJPROP_YSIZE, hubHeight);
    ObjectSetInteger(0, BTN_THEME_CRESET, OBJPROP_XDISTANCE, slotX + cW + mg + sW + mg);
    ObjectSetInteger(0, BTN_THEME_CRESET, OBJPROP_YDISTANCE, row1Y);
    ObjectSetInteger(0, BTN_THEME_CRESET, OBJPROP_XSIZE, rW);
-   ObjectSetInteger(0, BTN_THEME_CRESET, OBJPROP_YSIZE, BtnHeight);
+   ObjectSetInteger(0, BTN_THEME_CRESET, OBJPROP_YSIZE, hubHeight);
 }
 
 void DisarmLabel()
