@@ -4,13 +4,17 @@ A risk-management and trade-discipline toolkit for MetaTrader. It is **not** a t
 
 | Component | Platform | Version | Folder |
 |---|---|---|---|
-| RiskManager EA | MT4 | v112 | `MT4/RiskManager_EA/` |
+| RiskManager EA | MT4 | v117 | `Compact/EA117/` |
 | Strategy list data | MT4 | v107 | `MT4/MQL4_Files/` |
-| Executive Hub (indicator) | MT4 | v1.23 | `Hub/` |
+| Executive Hub (indicator) | MT4 | v1.28 | `Compact/Hub128/` |
 | RiskManager EA | MT5 | v75.19 | `MT5/RiskManager_EA_MT5/` |
 | Executive Hub (indicator) | MT5 | v1.17 | `MT5/ExecutiveHub_MT5/` |
 
-## Status
+## MT4 Compact
+
+EA v117 and Hub v1.28 are the user-approved UI pair. [Persian installation and rollback guide](Compact/Release-FA.md). [Verification notes](Compact/Verification-v117-FA.md). Hide Objects now preserves Hub controls. Full trade execution regression remains unverified.
+
+## Earlier milestones
 The Key Time WINDOW changes are in MT4 EA **v112** and MT5 EA **v75.19**. MT5 compilation and terminal validation remain pending.
 
 ### MT4 high-DPI update
@@ -22,9 +26,9 @@ Both MT4 builds compiled with **0 errors and 0 warnings**. Geometry checks cover
 2026-11-22: MT4 EA **v111** (Half Close BY TRADE / ACTIVE CHART updates) was **compiled, tested, and in daily use**, as explicitly confirmed by Mahmoud on 2026-11-22. MT4 Hub **1.23**, MT5 EA **v75.17** and MT5 Hub **1.17** were compiled and tested by Mahmoud on 2026-11-19 (confirmed by the author; see `New-Graphic-Design/CHANGELOG.md`).
 
 ## Install (MT4)
-1. Copy the contents of `MT4/RiskManager_EA/` to `MQL4/Experts/RiskManager_EA/` and compile `RiskManager_EA_v112.mq4` in MetaEditor.
-2. Copy `Hub/` to `MQL4/Indicators/` and compile `ExecutiveHub_v1.23.mq4`.
-3. Copy `MT4/MQL4_Files/RM_StrategySetups.txt` to `MQL4/Files/` (the EA migrates an older list once and keeps a backup).
+1. Copy Compact/EA117 to MQL4/Experts/RM Compact 117 and compile RiskManager_EA_v117.mq4.
+2. Copy Compact/Hub128 to MQL4/Indicators/RM Compact 128 and compile ExecutiveHub_v1.28.mq4.
+3. For fresh installs only, copy MT4/MQL4_Files/RM_StrategySetups.txt into MQL4/Files if absent. Preserve existing data.
 
 ## Install (MT5, hedging account)
 1. Copy `MT5/RiskManager_EA_MT5/` (all files, incl. `Sounds/`) to `MQL5/Experts/RiskManager_EA_MT5/` and compile `RM_RiskManager_Main.mq5` in MetaEditor.
@@ -34,7 +38,7 @@ Both MT4 builds compiled with **0 errors and 0 warnings**. Geometry checks cover
 
 ## Docs
 - `docs/changelogs/` — one changelog per version (Persian).
-- Persian user guides: [MT4 v111 / Hub 1.23](docs/guide/RiskManager_Workstation_UserGuide_FA_MT4_v111_Hub1.23.pdf) and [MT5 v75.17 / Hub 1.17](docs/guide/RiskManager_Workstation_UserGuide_FA_MT5_v75.17_Hub1.17.pdf). Older PDFs are kept for history.
+- Persian user guides: [MT4 Compact v117 / Hub 1.28](docs/guide/MT4-Compact-v117-Hub1.28-FA.pdf) and [MT5 v75.19 / Hub 1.17](docs/guide/RiskManager_Workstation_UserGuide_FA_MT5_v75.19_Hub1.17.pdf). Older PDFs are kept for history.
 - `docs/reports/` — delivery reports.
 
 ## Tags
