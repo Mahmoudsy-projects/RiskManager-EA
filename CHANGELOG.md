@@ -8,3 +8,5 @@ Draw now includes D/W/M H/L, drawing R/R, Measure Move, Session and Key Time. Is
 Phase 2 remains blocked. The legacy tool sources and original v112 installation are preserved. Compact uses two tabs, an independent status bar and report window, automatic management visibility for market positions with this magic number, native drag handles, and chart-specific position keys. Paired Hub can request the EA news-cache refresh. UI-only geometry changes in trade and tagging window builders. Both builds 0 errors and 0 warnings. Roll back to the original pair. No live release.
 ## 2026-12-28 · Hub preview verification
 Exclude all seven new Hub buttons from the raise-on-creation trigger. Cancel only armed Fibo previews. WM Markets MT4 builds 1.24 and 1.25 both 0 errors and 0 warnings.
+## 2026-12-28 · Phase 4 preview · EA 115
+Direct chart ticket buttons reuse the existing context, strategy, mental state and setup workflow. Revalidate account, ticket, symbol, market type and magic before saves. No native line modification. WM Markets MT4 compile 0 errors and 0 warnings. For rollback use EA 114 with Hub 1.25.
