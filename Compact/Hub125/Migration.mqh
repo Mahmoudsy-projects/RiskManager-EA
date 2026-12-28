@@ -95,7 +95,7 @@ bool MigratedEvent(int id,int mx,int my,string sp){
          }
          MigratedColors();ChartRedraw();return true;
       }
-      if(StringFind(sp,PFX)==0 || StringFind(sp,"RM9_")==0) CancelFiboArm();
+      if((g_fiboArmedRR || g_fiboArmedMeasure) && (StringFind(sp,PFX)==0 || StringFind(sp,"RM9_")==0)){CancelFiboArm(); MigratedColors();}
    }
    if(!g_fiboArmedRR && !g_fiboArmedMeasure) return false;
    if(!CanOwnTools() || (id==CHARTEVENT_KEYDOWN && mx==27)){CancelFiboArm();return false;}
