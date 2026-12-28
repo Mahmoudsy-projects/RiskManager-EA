@@ -12,3 +12,7 @@ Exclude all seven new Hub buttons from the raise-on-creation trigger. Cancel onl
 Direct chart ticket buttons reuse the existing context, strategy, mental state and setup workflow. Revalidate account, ticket, symbol, market type and magic before saves. No native line modification. WM Markets MT4 compile 0 errors and 0 warnings. For rollback use EA 114 with Hub 1.25.
 ## 2026-12-28 · Phase 5 static checks
 Added reproducible source checks and a Persian demo checklist. All static checks passed. Runtime regression, screenshot review and the Phase 1 gate remain outstanding. Only EX4 copies were installed, in separate WM Markets folders.
+## 2026-12-28 · EA 116 and Hub 1.26 · demo preview
+Drag the blank header with the left mouse button and release to place the outlined panel. R restores default placement. Reports support the same gesture. Hub measures the whole chart and resolves overlap by moving. All seven migrated tools are in Ind. Drawing previews move the second point in place. Scroll events are coalesced, history is rendered in slices, and EA zoom no longer rebuilds an unchanged panel. Previous releases are retained.
+
+WM Markets MetaEditor compiled both with 0 errors and 0 warnings. Static checks in Compact/verify.cjs passed, including 128 placement scenarios. Runtime latency, viewport changes, drag release, history completion, overlapping panels and high DPI remain demo checks. Load only the new pair on a fresh demo chart. Roll back to EA 115 and Hub 1.25 by detaching the new pair and loading the previous binaries. No live deployment or main merge.
