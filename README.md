@@ -11,7 +11,13 @@ A risk-management and trade-discipline toolkit for MetaTrader. It is **not** a t
 | Executive Hub (indicator) | MT5 | v1.17 | `MT5/ExecutiveHub_MT5/` |
 
 ## Status
-The Key Time WINDOW changes are in MT4 EA **v112** and MT5 EA **v75.19**. MetaEditor compilation and live terminal validation are pending for these versions.
+The Key Time WINDOW changes are in MT4 EA **v112** and MT5 EA **v75.19**. MT5 compilation and terminal validation remain pending.
+
+### MT4 high-DPI update
+
+Risk Manager **v112** and Executive Hub **v1.23** now fit their controls and text to the terminal DPI and chart size. The Hub also checks the visible Risk Manager panel when reserving space. The existing version numbers and trading settings are unchanged.
+
+Both MT4 builds compiled with **0 errors and 0 warnings**. Geometry checks covered 100%, 125%, 150% and 200% scaling. These checks do not verify rendering on every monitor. For a demo test, compile both components from this branch in separate folders, disable AutoTrading and leave Allow live trading unchecked.
 
 2026-11-22: MT4 EA **v111** (Half Close BY TRADE / ACTIVE CHART updates) was **compiled, tested, and in daily use**, as explicitly confirmed by Mahmoud on 2026-11-22. MT4 Hub **1.23**, MT5 EA **v75.17** and MT5 Hub **1.17** were compiled and tested by Mahmoud on 2026-11-19 (confirmed by the author; see `New-Graphic-Design/CHANGELOG.md`).
 
