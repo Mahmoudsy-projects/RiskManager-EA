@@ -3238,25 +3238,16 @@ void RRGlowColors(double rr, color &bg, color &border)
 // PERF_ROW_FONT/PERF_MONO_FONT قبلاً اعمال می‌کردن (هیچ‌وقت ردیف‌ها رو مستقل از هم سایز نکن).
 int BestFitMonoFont(int len, int boxW)
 {
-   int sizes[5] = {10,9,8,7,6};
-   int pad = SC(6);
-   int avail = boxW - pad;
-   int chosen = 6;
-   for(int i=0;i<5;i++)
-   {
-      int sz = sizes[i];
-      int estW = (int)(len * SCF(sz) * PERF_MONO_CHAR_RATIO);
-      chosen = sz;
-      if(estW <= avail) break;
-   }
-   return SCF(chosen);
+   string sample="";
+   StringInit(sample,len,'0');
+   return FitPoints(sample,"Consolas",SCF(10),boxW-SC(6),PERF_ROW_H);
 }
 
 void SetStatus(string msg,color clr)
 { 
    ObjectSetString(0,P+"L_STATUS",OBJPROP_TEXT,msg); 
    ObjectSetInteger(0,P+"L_STATUS",OBJPROP_COLOR,RM_Txt(clr)); 
-   FitBoxFont(P+"L_STATUS", msg); // v8 (BUG-014)
+   FitCell(P+"L_STATUS", msg); // v8 (BUG-014)
    ObjectSetString(0,P+"L_STATUS2",OBJPROP_TEXT,"");
    // v2: خط دوم خالیه، پس متن خط اول رو دقیقاً وسط کادر قرار بده (نه چسبیده به بالا)
    // v28 revision 2: 15->12 (half of STATUS_H=24, was 30)
@@ -3273,6 +3264,7 @@ void SetStatus(string msg,color clr)
 void SetStatus2(string msg,color clr)
 {
    ObjectSetString(0,P+"L_STATUS2",OBJPROP_TEXT,msg);
+   FitCell(P+"L_STATUS2",msg);
    ObjectSetInteger(0,P+"L_STATUS2",OBJPROP_COLOR,RM_Txt(clr));
    if(msg != "")
    {

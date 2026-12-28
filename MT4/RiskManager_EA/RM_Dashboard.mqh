@@ -85,24 +85,65 @@ int REPORTS_ROW_FONT; // fixed shared font size for all metric rows - same reaso
 // === Panel build / hit-test / integrity ===
 
 
-// v32: scales a font size the same way, then applies the same kind of floor FitBoxFont()/
-// FitBoxFontBig() already use for their own smallest auto-shrink step (they never go below 6) -
-// so no scaled font, even at 80%, can drop below the smallest size already proven legible
-// elsewhere on this panel.
-int SCF(int sz)
+// MT4 object dimensions are pixels. Point sizes already include Windows DPI.
+int dashboardDpi=96, dashboardW=0, dashboardH=0;
+int dashboardX=0, dashboardY=0;
+
+int DisplayDpi()
 {
-   int s = (int)MathRound(sz * g_layoutScale);
-   if(s < 6) s = 6;
-   return s;
+   int dpi=(int)TerminalInfoInteger(TERMINAL_SCREEN_DPI);
+   return (dpi>=72 && dpi<=480) ? dpi : 96;
 }
 
-
-// v32: sets every scaled layout constant above from the current LayoutScale input. Called once
-// from OnInit(), before the first BuildPanel() - LayoutScale is Input-only (EA restart to apply
-// a change), so these never need recomputing mid-session.
-void ApplyLayoutScale()
+int SCF(int sz)
 {
-   g_layoutScale = (double)LayoutScale / 100.0;
+   return MathMax(1,(int)MathRound(sz*g_layoutScale*96.0/dashboardDpi));
+}
+
+// Negative tenths of a point match OBJPROP_FONTSIZE on Windows.
+int FitPoints(string txt,string face,int points,int w,int h)
+{
+   if(txt=="") return points;
+   for(int pt=points; pt>1; --pt)
+   {
+      uint tw=0, th=0;
+      if(TextSetFont(face,-10*pt) && TextGetSize(txt,tw,th) && tw>0 && th>0)
+      {
+         if((int)tw<=w && (int)th<=h) return pt;
+      }
+      else
+      {
+         double em=pt*dashboardDpi/72.0;
+         if(StringLen(txt)*em*0.75<=w && em*1.4<=h) return pt;
+      }
+   }
+   return 1;
+}
+
+// Remember the cell, since OBJ_LABEL exposes text bounds only after rendering.
+struct DashboardCell { string name,lastText,lastFace; int width,height,size; };
+DashboardCell cells[64];
+int cellCount=0;
+
+void FitCell(string name,string txt)
+{
+   for(int i=0;i<cellCount;i++)
+   {
+      if(cells[i].name!=name) continue;
+      string face=ObjectGetString(0,name,OBJPROP_FONT);
+      if(cells[i].lastText==txt && cells[i].lastFace==face) return;
+      cells[i].lastText=txt;
+      cells[i].lastFace=face;
+      int pt=FitPoints(txt,face,SCF(cells[i].size),cells[i].width-SC(6),cells[i].height);
+      ObjectSetInteger(0,name,OBJPROP_FONTSIZE,pt);
+      return;
+   }
+}
+
+void ApplyLayoutScale(double limit=10.0)
+{
+   dashboardDpi=DisplayDpi();
+   g_layoutScale=MathMin(limit,LayoutScale*dashboardDpi/9600.0);
 
    // v110 P2: 220px wide; titlebar = title row (30) + tab row (28)
    PW = SC(220); TH = SC(62); MX = (DashTheme==THEME_MONO) ? SC(10) : SC(5); GP = SC(5);
@@ -129,7 +170,7 @@ void ApplyLayoutScale()
    PERF_ROW_H    = SC(22);
    PERF_BOX_PAD  = SC(4);
    PERF_ROW_FONT = SCF(8);
-   PERF_MONO_FONT = SCF(6);
+   PERF_MONO_FONT = 6;
 
    TOOLS_HDR_H = SC(26);
    TOOLS_ROW_H = SC(26);
@@ -139,7 +180,7 @@ void ApplyLayoutScale()
    REPORTS_TAB_H   = SC(22);
    REPORTS_ROW_H   = SC(20);
    REPORTS_BOX_PAD = SC(4);
-   REPORTS_ROW_FONT = SCF(8);
+   REPORTS_ROW_FONT = 8;
 
    CLOSE_GRID_ROW_H = SC(30);
    CLOSE_GRID_GAP   = SC(5);
@@ -158,7 +199,14 @@ void ApplyLayoutScale()
 // see at most a sub-second flash, never a permanently broken/missing panel.
 void CheckPanelIntegrity()
 {
-   if(ObjectFind(0, P+"TITLEBAR") < 0) BuildPanel();
+   if(ObjectFind(0, P+"TITLEBAR") < 0 || dashboardDpi!=DisplayDpi() ||
+      dashboardW!=ChartGetInteger(0,CHART_WIDTH_IN_PIXELS) ||
+      dashboardH!=ChartGetInteger(0,CHART_HEIGHT_IN_PIXELS,0))
+   {
+      BuildPanel();
+      UpdateCooldownDisplay();
+      UpdateSystemStatus();
+   }
 }
 
 
@@ -225,9 +273,7 @@ bool IsOnPanel(int x, int y)
    // so clicks on any of those always register as "on panel" instead of being misrouted as chart clicks.
    int bodyH = ComputeBodyH();
    int h = g_minimized ? TH : TH+bodyH;
-   int chartW = (int)ChartGetInteger(0, CHART_WIDTH_IN_PIXELS);
-   int px = PanelRight ? chartW - PW - PanelX : PanelX;
-   return (x>=px && x<=px+PW && y>=PanelY && y<=PanelY+h);
+   return (x>=dashboardX && x<=dashboardX+PW && y>=dashboardY && y<=dashboardY+h);
 }
 
 
@@ -248,14 +294,6 @@ void UpdateFloatingDisplay()
    string fddTxt = "Floating: "+DoubleToStr(floatPct,2)+"% / "+DoubleToStr(MathAbs(InpMaxFloatingDDPercent),2)+"%";   // v102: مثل Open Risk (فعلی / سقف)
    SetLbl(P+"L_FDD", fddTxt, c);
    if(ObjectFind(0,P+"U_FDD_V")>=0) SetLbl(P+"U_FDD_V", DoubleToStr(floatPct,2)+"%", c);   // v110 P4h
-   // v42 (Punch List, Part 2): FitBoxFontBig()'s size-10 default sat flush against the row below
-   // (the Status box - STATUS_H+SUBROW_H+SUBROW_H - has zero spare margin) - one point smaller,
-   // same length-based shrink thresholds otherwise, paired with the BuildPanel() y-nudge above.
-   int fddSz = 8;   // v110 P4h: هم‌اندازه‌ی دو خط بالایی (قبلاً ۹)
-   int fddLen = StringLen(fddTxt);
-   if(fddLen > 36)      fddSz = 6;
-   else if(fddLen > 25) fddSz = 8;
-   ObjectSetInteger(0, P+"L_FDD", OBJPROP_FONTSIZE, SCF(fddSz));
    // v28 (Change 3): the dedicated BG_FDD background no longer exists (Floating now lives inside
    // the single merged BG_ALERT box) - the 4-way text color scale above (green/white/yellow/red)
    // already flags a critical breach, so no alert information is lost by dropping the tint.
@@ -369,16 +407,6 @@ void UpdateCooldownDisplay()
 
       SetLbl(P+"L_MKTCD", mktTxt, mktClr);
       SetLbl(P+"L_BEHCD", behTxt, behClr);
-      // v102: Market CD هم مثل Behavior CD (BUG-032) نیمه‌عرض است؛ در حالت قفل ("Mkt CD: 1:59:30") با FitBoxFontBig از کادر بیرون می‌زد.
-      // حالا width-aware (همان محاسبه‌ی عرض cdw1 که BuildPanel با آن ساخته).
-      int mktBoxW = (CW-GP)/2;
-      FitBoxFontHalf(P+"L_MKTCD", mktTxt, mktBoxW, 14);   // v110 P2b: big counter
-      // v33 (BUG-032): L_BEHCD switched to the width-aware FitBoxFontHalf() - cdw2 recomputed
-      // here from the same CW/GP the box was actually built with (BuildPanel()'s cdw1/cdw2 are
-      // local to that function, so this mirrors that same math rather than introducing a new
-      // stored global just to carry one width across functions).
-      int behBoxW = CW - GP - (CW-GP)/2;
-      FitBoxFontHalf(P+"L_BEHCD", behTxt, behBoxW, 14); // v9->v33: was FitBoxFontBig(), see BUG-032 above
 
 
       // v27 (Change 2): Weekly/Monthly P/L rows only exist when the "📊 Performance" box is
@@ -514,7 +542,7 @@ void UpdateSystemStatus()
    }
    ObjectSetString(0,P+"L_STATUS",OBJPROP_TEXT,txt);
    ObjectSetInteger(0,P+"L_STATUS",OBJPROP_COLOR,RM_Txt(clr));
-   FitBoxFont(P+"L_STATUS", txt); // v8 (BUG-014): سایز فونت رو با طول متن تطبیق بده تا از کادر بیرون نزنه
+   FitCell(P+"L_STATUS", txt); // v8 (BUG-014): سایز فونت رو با طول متن تطبیق بده تا از کادر بیرون نزنه
    // v43 (Item 4): +ALERT_PAD, same reasoning as SetStatus()/SetStatus2() - row1's slot now starts
    // ALERT_PAD below the box top instead of flush with it.
    ObjectSetInteger(0,P+"L_STATUS",OBJPROP_YDISTANCE, g_statusBoxTop + SC(17));
@@ -522,6 +550,7 @@ void UpdateSystemStatus()
    if(sub != "")   // v110 P4d: اعلان دو خطی کولداون (خط دوم: زمان ورود بعدی)
    {
       ObjectSetString (0,P+"L_STATUS2",OBJPROP_TEXT,  sub);
+      FitCell(P+"L_STATUS2",sub);
       ObjectSetInteger(0,P+"L_STATUS2",OBJPROP_COLOR, RM_Txt(clr));
       ObjectSetInteger(0,P+"L_STATUS", OBJPROP_YDISTANCE, g_statusBoxTop + SC(10));
       ObjectSetInteger(0,P+"L_STATUS2",OBJPROP_YDISTANCE, g_statusBoxTop + SC(24));
@@ -558,6 +587,7 @@ void UpdateUntaggedReminder()
    {
       string msg = IntegerToString(untagged) + (untagged==1 ? " trade untagged" : " trades untagged");
       ObjectSetString (0,P+"L_STATUS2",OBJPROP_TEXT,  msg);
+      FitCell(P+"L_STATUS2",msg);
       ObjectSetInteger(0,P+"L_STATUS2",OBJPROP_COLOR, TH_RED);
       // v2/v43 چیدمان دوخطی: خط اول کمی بالاتر، خط دوم پایین‌تر - همون افست‌های SetStatus2()
       ObjectSetInteger(0,P+"L_STATUS",  OBJPROP_YDISTANCE, g_statusBoxTop + SC(10));
@@ -640,7 +670,7 @@ int ComputeBodyH()
       // v43 (Item 3): Tools header is now a static separator (no expand/collapse) - its rows are
       // always visible, so this contribution is unconditional now (previously gated on
       // g_toolsDrawerOpen). Same "3 + row + GP" shape as before, per row.
-      h += 3 + TOOLS_ROW_COUNT*TOOLS_ROW_H + TOOLS_ROW_COUNT*GP;
+      h += SC(3) + TOOLS_ROW_COUNT*TOOLS_ROW_H + TOOLS_ROW_COUNT*GP;
 
       // v35 (Utility Phase A, Part 2): "Trading Reports" drawer - second module, sits directly
       // below Tools. Same "3 + content + GP" shape: top padding, tab row + gap, merged stats box
@@ -651,8 +681,8 @@ int ComputeBodyH()
    }
    else // DASH_REPORTS
    {
-      h += PERF_HDR_H + 3 + PERF_ROW_H*3 + PERF_BOX_PAD*2 + GP;
-      h += REPORTS_HDR_H + 3 + REPORTS_TAB_H+GP + REPORTS_ROW_COUNT*REPORTS_ROW_H + REPORTS_BOX_PAD*2 + GP;
+      h += PERF_HDR_H + SC(3) + PERF_ROW_H*3 + PERF_BOX_PAD*2 + GP;
+      h += REPORTS_HDR_H + SC(3) + REPORTS_TAB_H+GP + REPORTS_ROW_COUNT*REPORTS_ROW_H + REPORTS_BOX_PAD*2 + GP;
       // v43 (Item 2): Risk Lab / Journal / AI Coach placeholder rows removed entirely from the
       // layout (see BuildPanel()) - no height contribution from them anymore.
    }
@@ -681,12 +711,29 @@ void BuildPanel()
    // همیشه از corner چپ استفاده می‌کنیم
    // اگه PanelRight=true، X رو از عرض چارت حساب می‌کنیم
    // v110 P2c: geometry depends on minimized state - collapsed = one 300px row (min btn + title + 3 tabs inline), expanded = 220px with tab row under the title
-   PW = g_minimized ? SC(300) : SC(220);
-   TH = g_minimized ? SC(34)  : SC(62);
+   dashboardW=(int)ChartGetInteger(0,CHART_WIDTH_IN_PIXELS);
+   dashboardH=(int)ChartGetInteger(0,CHART_HEIGHT_IN_PIXELS,0);
+   cellCount=0;
+   ApplyLayoutScale();
+   // Recompute actual rounded rows after each reduction. Keep a minimum
+   // geometry on tiny charts so controls cannot acquire negative dimensions.
+   int totalH=0;
+   for(int pass=0;pass<12;pass++)
+   {
+      PW=SC(g_minimized ? 300 : 220);
+      TH=SC(g_minimized ? 34 : 62);
+      totalH=TH+(g_minimized ? 0 : ComputeBodyH());
+      double fit=1.0;
+      if(dashboardW>0) fit=MathMin(fit,(double)dashboardW/PW);
+      if(dashboardH>0) fit=MathMin(fit,(double)dashboardH/totalH);
+      if(fit>=1 || g_layoutScale<=0.5 || pass==11) break;
+      ApplyLayoutScale(MathMax(0.5,g_layoutScale*fit*0.99));
+   }
    int corner = CORNER_LEFT_UPPER;
-   int chartW  = (int)ChartGetInteger(0, CHART_WIDTH_IN_PIXELS);
-   int x = PanelRight ? chartW - PW - PanelX : PanelX;
-   int y = PanelY;
+   int x=MathMax(0,MathMin(dashboardW-PW,PanelRight ? dashboardW-PW-PanelX : PanelX));
+   int y=MathMax(0,MathMin(dashboardH-totalH,PanelY));
+   dashboardX=x;
+   dashboardY=y;
 
    // Titlebar - v28 (Change 1): taller (24->30) with bigger title font; FULL/COMPACT toggle still
    // inline beside the title (kept from v27 Change 3), just repositioned/enlarged for the wider panel.
@@ -697,7 +744,7 @@ void BuildPanel()
    if(g_minimized)
    {
       BtnC(P+"BTN_MIN", x+SC(5), y+SC(7), SC(20), SC(20), "+", TH_TAB, corner, 9);
-      LblC(P+"TITLE", x+SC(34), y+SC(11), "RISK MANAGER", TH_WHITE, 8, true, corner);
+      LblCC(P+"TITLE", x+SC(30), y, SC(100), TH, "RISK MANAGER", TH_WHITE, 8, true, corner);
       tbW1 = SC(52); tbW3 = SC(52);
       tabsW = tabGap*2 + tbW1*2 + tbW3;
       tbX = x+PW-SC(4)-tabsW; tbY = y+SC(4); tbH = SC(26);
@@ -766,8 +813,8 @@ void BuildPanel()
    // v110 P2: notification box (34px, two lines) + separate info box (Risk / Open Risk / Floating)
    RectC(P+"BG_ALERT", bx, cy, cw, STATBOX_H, TH_ALERT_BG, corner);
    g_statusBoxTop = cy;   // used by SetStatus/SetStatus2/UpdateSystemStatus (center line = top+17, two lines = top+10 / top+24)
-   LblCC(P+"L_STATUS",  bx, cy+SC(5),  cw, SC(24), "", TH_OK,      9, true, corner, 0);
-   LblCC(P+"L_STATUS2", bx, cy+SC(5),  cw, SC(24), "", TH_STATUS2, 7, false, corner, 6);
+   LblCC(P+"L_STATUS",  bx, cy+SC(10), cw, SC(14), "", TH_OK,      9, true, corner, 0);
+   LblCC(P+"L_STATUS2", bx, cy+SC(17), cw, SC(14), "", TH_STATUS2, 7, false, corner, 0);
    int infoY = cy + STATBOX_H + GP;
    RectC(P+"BG_INFO", bx, infoY, cw, RM_InfoBoxH(), TH_BOX_BG, corner);
    if(RM_UtilCompact())
@@ -846,12 +893,11 @@ void BuildPanel()
       // v29: stacked label lines tightened - previously each line centered within its own MP_H/2 half,
       // leaving a large gap between the two lines (~28px center-to-center). Now both lines are centered
       // around the button's true vertical midpoint with a fixed, much tighter gap between their centers.
-      int mpMidY   = cy + MP_H/2;
-      int mpHalfGap = SC(8);   // v32: scaled - half of the desired vertical gap between the two stacked line centers
-      LblCC(P+"L_MKT1", bx,         mpMidY-mpHalfGap, mpW1, 0, "MARKET",  TH_WHITE, 11, true, corner, 0);
-      LblCC(P+"L_MKT2", bx,         mpMidY+mpHalfGap, mpW1, 0, "ORDER",   TH_WHITE, 11, true, corner, 0);
-      LblCC(P+"L_PND1", bx+mpW1+GP, mpMidY-mpHalfGap, mpW2, 0, "PENDING", TH_WHITE, 11, true, corner, 0);
-      LblCC(P+"L_PND2", bx+mpW1+GP, mpMidY+mpHalfGap, mpW2, 0, "ORDER",   TH_WHITE, 11, true, corner, 0);
+      int lineH=SC(21), lineY=cy+MP_H/2-SC(11)-lineH/2;
+      LblCC(P+"L_MKT1", bx,         lineY, mpW1, lineH, "MARKET",  TH_WHITE, 11, true, corner, 0);
+      LblCC(P+"L_MKT2", bx,         lineY+2*SC(11), mpW1, lineH, "ORDER",   TH_WHITE, 11, true, corner, 0);
+      LblCC(P+"L_PND1", bx+mpW1+GP, lineY, mpW2, lineH, "PENDING", TH_WHITE, 11, true, corner, 0);
+      LblCC(P+"L_PND2", bx+mpW1+GP, lineY+2*SC(11), mpW2, lineH, "ORDER",   TH_WHITE, 11, true, corner, 0);
       // v45 (Item 6): was a plain "0" - now PANEL_ZORDER_FG (LblCC's own new default already sets
       // this; kept explicit here so the BUG-031 "button beats its own label" relationship stays
       // self-documenting at the call site instead of relying on a default set two functions away).
@@ -1240,6 +1286,7 @@ void UpdateHideObjButton()
    if(ObjectFind(0,P+"BTN_HIDEOBJ")<0) return;
    BtnBg(P+"BTN_HIDEOBJ", g_objectsHidden?CLR_TOOLS_ACTIVE:TH_BTN);
    ObjectSetString (0,P+"BTN_HIDEOBJ",OBJPROP_TEXT,   g_objectsHidden?"Show Objects":"Hide Objects");
+   FitBtnFontHalf(P+"BTN_HIDEOBJ",ObjectGetString(0,P+"BTN_HIDEOBJ",OBJPROP_TEXT),CW,7);
    ChartRedraw();
 }
 
@@ -1297,6 +1344,7 @@ void UpdateSessLvlButton()
    bool slExp = (g_sessLvlOn && g_slMode == 1);   // v107 (FEAT-063)
    BtnBg(P+"BTN_SESSLVL", g_sessLvlOn ? (slExp ? TH_ACTIVE_ALT : TH_ACTIVE) : TH_BTN);
    ObjectSetString (0,P+"BTN_SESSLVL",OBJPROP_TEXT,   slExp ? "SESSION E" : "SESSION");
+   FitBtnFontHalf(P+"BTN_SESSLVL",ObjectGetString(0,P+"BTN_SESSLVL",OBJPROP_TEXT),CW,7);
    ChartRedraw();
 }
 
@@ -1528,7 +1576,8 @@ string RRLabelText()
 
 void UpdateRRButton()
 {
-   ObjectSetString(0, P+"BTN_RR", OBJPROP_TEXT, RRLabelText());  // v45 (Punch List Round 3, Item 3)
+   ObjectSetString(0, P+"BTN_RR", OBJPROP_TEXT, RRLabelText());
+   FitBtnFontHalf(P+"BTN_RR",ObjectGetString(0,P+"BTN_RR",OBJPROP_TEXT),CW,9);  // v45 (Punch List Round 3, Item 3)
    color rrBg, rrBorder;
    RRGlowColors(g_riskReward, rrBg, rrBorder);
    bool rrLocked = (g_themeId==RM_THEME_MONO && !IsTradingAllowed());   // v110 P4d
@@ -1571,6 +1620,7 @@ void UpdateScaleInButton()
    ObjectSetInteger(0,P+"BTN_SCALEIN",OBJPROP_COLOR,txt);
    RM_Flat(P+"BTN_SCALEIN", (!g_scaleInOn && locked));   // v110 P4d
    ObjectSetString (0,P+"BTN_SCALEIN",OBJPROP_TEXT,t);
+   FitBtnFontHalf(P+"BTN_SCALEIN",t,CW,9);
    UpdateRiskDisplay();  // v99 (FEAT-045): خط L_RISKINFO با روشن/خاموش شدن Scale-in هماهنگ شود
 }
 
@@ -1625,95 +1675,16 @@ void UpdateModeButtons()
 }
 
 
-// v8 (BUG-014): کادرهای وضعیت/کول‌داون عرض ثابتی دارن (PW-8 پیکسل)؛ متن‌های بلند مثل
-// "BEHAVIOR COOLDOWN ACTIVE" یا "Beh CD: 0:51:14" با فونت پیش‌فرض (۷) ممکنه از عرض
-// کادر رد بشن و بزنن بیرون. این تابع عمومیه - روی هر لیبلی که همین عرض کادر رو داره
-// (وضعیت، Market Cooldown، Behavior Cooldown) قابل استفاده‌ست و سایز فونت رو بر اساس
-// طول متن خودکار کوچیک‌تر می‌کنه تا همیشه جا بشه.
-// v28 (Change 1): base size and length thresholds raised to take advantage of the wider panel
-// (145->210px) - boxes can now hold noticeably more characters before needing to shrink.
-void FitBoxFont(string objName, string txt)
+void FitBtnFontHalf(string objName,string txt,int boxW,int maxSz=8)
 {
-   int sz = 9;
-   int len = StringLen(txt);
-   if(len > 36)      sz = 6;
-   else if(len > 25) sz = 8;
-   ObjectSetInteger(0, objName, OBJPROP_FONTSIZE, SCF(sz));  // v32: scaled, floor unchanged (SCF already clamps to 6)
+   int w=MathMin(boxW,(int)ObjectGetInteger(0,objName,OBJPROP_XSIZE));
+   int h=(int)ObjectGetInteger(0,objName,OBJPROP_YSIZE);
+   int pt=FitPoints(txt,"Arial Bold",SCF(maxSz),w-SC(8),h-SC(4));
+   ObjectSetInteger(0,objName,OBJPROP_FONTSIZE,pt);
 }
-
-
-// v9: bigger-font variant for the 5 bottom info boxes (Market CD, Behavior CD, Weekly DD,
-// Monthly DD, Floating P/L) - user reported text too small/hard to read there. Kept separate
-// from FitBoxFont (still used for the Status bar) so Status isn't affected by this change.
-void FitBoxFontBig(string objName, string txt)
-{
-   int sz = 10;
-   int len = StringLen(txt);
-   if(len > 36)      sz = 7;
-   else if(len > 25) sz = 9;
-   ObjectSetInteger(0, objName, OBJPROP_FONTSIZE, SCF(sz));  // v32: scaled, floor unchanged (SCF already clamps to 6)
-}
-
-
-// v33 (BUG-032): FitBoxFontBig()'s length-only thresholds (25/36 chars) were tuned for a
-// FULL-width box - Behavior CD shares its row with Market CD (half-width each, cdw2 in
-// BuildPanel()), so the active-lock countdown format ("Beh CD: 0:53:26", 15 chars) never crossed
-// either threshold and stayed at size 10, wide enough to overflow the narrower box even though
-// the same length fits fine in a full-width one. Width-aware instead: estimates each candidate
-// font size's rendered width (Arial-ish ~0.62 * fontsize px per character, same rough ratio this
-// panel's manual layout math already leans on elsewhere) against the box's actual pixel width and
-// picks the largest size that clears it, falling back to the existing 6-floor if none do - same
-// "shrink font dynamically" spirit as FitBoxFont()/FitBoxFontBig(), just box-width-aware.
-void FitBoxFontHalf(string objName, string txt, int boxW, int maxSz=10)
-{
-   int pad = SC(8);  // left/right breathing room inside the box
-   int avail = boxW - pad;
-   int chosen = 6;
-   for(int sz=maxSz; sz>=6; sz--)
-   {
-      int estW = (int)(StringLen(txt) * SCF(sz) * 0.62);
-      chosen = sz;
-      if(estW <= avail) break;
-   }
-   ObjectSetInteger(0, objName, OBJPROP_FONTSIZE, SCF(chosen));
-}
-
-
-// v44 (Punch List Round 2, Item 1 - BTN_RISKTOGGLE text overflow when Half Risk active): same
-// width-aware "largest size that clears the box" approach as FitBoxFontHalf() above, but tuned
-// with ARIALBOLD_CHAR_RATIO since panel buttons (BtnC) render in "Arial Bold", not plain Arial.
-// maxSz caps the top candidate at the button's own original design size (8, per its BtnC call)
-// so the Full Risk caption - which already fits - is never enlarged past its normal look; only
-// text that would overflow gets shrunk.
-//
-// v45 (Punch List Round 3, Item 1 - still cramped on CLOSE WINNERS at 90% Layout Scale after the
-// first pass): `pad` was only ever subtracted once, i.e. modeling a caption box with a margin on
-// ONE side only - close enough for BTN_RISKTOGGLE's wider box that it never visibly overflowed,
-// but not conservative enough for the close-submenu grid's narrower box with a longer 13-char
-// caption ("CLOSE WINNERS") - the estimate could still pass as "fits" at a size that MT4 actually
-// clips/crowds against the button's real (both-sides) internal margin. Subtracting `pad` from both
-// sides makes every estimate more conservative (only ever picks an equal-or-smaller font than
-// before, never larger), so this can't newly overflow anything that used to fit.
-void FitBtnFontHalf(string objName, string txt, int boxW, int maxSz=8)
-{
-   int sizes[3] = {8,7,6};
-   int pad = SC(8);
-   int avail = boxW - pad*2;
-   int chosen = 6;
-   for(int i=0;i<3;i++)
-   {
-      int sz = sizes[i];
-      if(sz > maxSz) continue;
-      int estW = (int)(StringLen(txt) * SCF(sz) * ARIALBOLD_CHAR_RATIO);
-      chosen = sz;
-      if(estW <= avail) break;
-   }
-   ObjectSetInteger(0, objName, OBJPROP_FONTSIZE, SCF(chosen));
-}
-
 
 void SetLbl(string n,string t,color c)
-{ ObjectSetString(0,n,OBJPROP_TEXT,t); ObjectSetInteger(0,n,OBJPROP_COLOR,RM_Txt(c)); }
+{ ObjectSetString(0,n,OBJPROP_TEXT,t); FitCell(n,t); ObjectSetInteger(0,n,OBJPROP_COLOR,RM_Txt(c)); }
 
 
 void ResetLines()
@@ -1753,7 +1724,18 @@ void LblCC(string n,int bx,int by,int bw,int bh,string t,color c,int sz=7,bool b
    ObjectSetInteger(0,n,OBJPROP_ANCHOR,ANCHOR_CENTER);
    ObjectSetInteger(0,n,OBJPROP_SELECTABLE,false);
    if(bold) ObjectSetString(0,n,OBJPROP_FONT,"Arial Bold");
-   ObjectSetInteger(0,n,OBJPROP_ZORDER, PANEL_ZORDER_FG);  // v45 (Item 6) - see PANEL_ZORDER_* comment
+   ObjectSetInteger(0,n,OBJPROP_ZORDER, PANEL_ZORDER_FG);
+   if(cellCount<ArraySize(cells))
+   {
+      cells[cellCount].lastText="";
+      cells[cellCount].lastFace="";
+      cells[cellCount].name=n;
+      cells[cellCount].width=bw;
+      cells[cellCount].height=bh;
+      cells[cellCount].size=sz;
+      cellCount++;
+      FitCell(n,t);
+   }
 }
 
 
@@ -1817,6 +1799,7 @@ void BtnC(string n,int x,int y,int w,int h,string t,color bg,int corner=CORNER_L
    // v36 (Change 3): همه‌ی دکمه‌های پنل حالا Bold هستن برای خوانایی بهتر - یه تغییر اینجا کافیه،
    // چون همه‌ی ۳۴ دکمه‌ی پنل از همین تابع مشترک ساخته می‌شن (نیازی به دست زدن تک‌تک محل صداشون نیست).
    ObjectSetString(0,n,OBJPROP_FONT,"Arial Bold");
+   FitBtnFontHalf(n,t,bw,sz);
    // v45 (Item 6): همون منطق - یه تغییر اینجا برای Z-order هر ۳۴ دکمه رو هم‌زمان بالا می‌بره.
    // BTN_MARKET/BTN_PENDING بلافاصله بعد از این فراخوانی خودشون صریحاً به PANEL_ZORDER_FG_TOP
    // ست می‌شن (BUG-031) - این مقدار پیش‌فرض فقط برای بقیه‌ی ۳۲ دکمه معتبر می‌مونه.
