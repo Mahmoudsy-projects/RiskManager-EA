@@ -22,3 +22,5 @@ R/R, Measure Move and Label share a latest-coordinate queue and a temporary 16 m
 Reuse the fast timer during header drag. Paint only changed outlines, defer routine timer work during movement, use release coordinates and skip font fitting on drop. WM Markets MetaEditor 0 errors and 0 warnings. Simulated coordinates and static checks passed. Smoothness on demo remains unverified. Keep EA 116 and revert to Hub 1.27 if needed.
 ## 2026-12-28 · MT4 Compact UI sign-off · EA 116 and Hub 1.28
 User confirmed smooth Hub dragging after the drawing and label fixes. The WM Markets binaries matched the archived builds. Both compiler logs report zero errors and warnings. See Compact/Release-FA.md for scope and rollback. Tag mt4-compact-v116-hub-v1.28.
+## 2026-12-28 · EA 117 · Hide Objects demo fix
+Exclude Hub 1.28 controls, background, shadows and drag outline from the visibility snapshot. Drawings remain eligible. WM Markets compiler 0 errors and 0 warnings. Filter tests passed. Demo confirmation pending. Restore hidden objects before switching EA versions. Roll back to EA 116 with Hub 1.28.

@@ -5,7 +5,7 @@ const read=f=>fs.readFileSync(f,'utf8'),base='MT4/RiskManager_EA/';
 const code=s=>s.replace(/\/\/[^\n]*/g,'').replace(/\s+/g,'');
 const orders=s=>[...code(s).matchAll(/Order(?:Send|Close|Modify|Delete|CloseBy)\([^;]*;/g)].map(m=>m[0]);
 const body=(s,n)=>code(s.match(new RegExp('(?:void|bool|int|datetime|double) '+n+'\\([\\s\\S]*?\\n}'))[0]);
-for(const v of [114,115,116]){
+for(const v of [114,115,116,117]){
  const d='Compact/EA'+v+'/',main=read(d+'RiskManager_EA_v'+v+'.mq4'),original=read(base+'RiskManager_EA_v112.mq4');
  let same=0;
  for(const f of fs.readdirSync(base).filter(n=>n.endsWith('.mqh'))){
@@ -83,3 +83,16 @@ assert(!body(drag128,'PaintDragFrame').includes('ObjectFind'));
 assert(body(drag128,'EndMove').includes('CHART_MOUSE_SCROLL,scrollBefore'));
 for(const file of ['Migration.mqh','Levels.mqh','RM_News.mqh','RM_SessionTime.mqh'])assert.equal(read('Compact/Hub128/'+file),read('Compact/Hub127/'+file));
 console.log('Hub 128: drag sampling, bounds, unchanged position and dependency comparisons passed');
+
+const tools117=read('Compact/EA117/RM_Tools.mqh');
+const filterSrc=tools117.match(/bool IsHubPanelPart[^]*?\n}/)[0].replace('bool IsHubPanelPart(string name)','function isPanel(name)');
+const isPanel=new Function('StringFind',filterSrc+';return isPanel')((s,t)=>s.indexOf(t));
+assert(body(tools117,'ToggleHideObjects').includes('IsHubPanelPart(nm)'));
+const hub128=read('Compact/Hub128/ExecutiveHub_v1.28.mq4');
+const parts=[...hub128.matchAll(/^#define BTN_\w+\s+PFX\+"([^"]+)"/gm)].map(m=>'DrawPanel_'+m[1]);
+assert(parts.length>=25);
+parts.push('DrawPanel_Btn_Grip','DrawPanel_Btn_Reset','DrawPanel_Btn_Theme_1','DrawPanel_LblBtn_17','DrawPanel_BTN_HLDAILY','DrawPanel_BTN_FIBRMULT');
+for(const n of parts){assert(isPanel(n),n);assert(isPanel(n+'_SH'),n)}
+assert(isPanel('DrawPanel_HubBg') && isPanel('RMDrag_Hub2'));
+for(const n of ['DrawPanel_Lbl_test','DrawPanel_Path_1','DrawPanel_Line_1','DrawPanel_Range_1','RMH124LN_FIBO_RMULT_1','Trendline'])assert(!isPanel(n),n);
+console.log('EA 117: Hub panel and shadow exclusions, drawing visibility filter passed');
