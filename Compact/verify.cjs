@@ -60,3 +60,17 @@ for(const w of [680,960,1280,1920])for(const x of [0,120,300,w-110])for(const y 
  cases++;
 }
 console.log('Hub 126: 10 calculation/drawing checks, Ind routing and',cases,'placement cases passed');
+
+const h127=read('Compact/Hub127/ExecutiveHub_v1.27.mq4');
+const q127=read('Compact/Hub127/PointerPreview.mqh');
+const levels127=read('Compact/Hub127/Levels.mqh');
+for(const f of ['CreateFiboRMultiple','CreateFiboMeasureMove'])assert.equal(body(levels127,f),body(levels,f));
+assert.equal(body(h127,'PlaceLabel'),body(hub,'PlaceLabel'));
+for(const f of ['Position.mqh','RM_News.mqh','RM_SessionTime.mqh'])assert.equal(read('Compact/Hub127/'+f),read('Compact/Hub126/'+f));
+assert(!h127.includes('lastLabelMoveMs'));
+assert(h127.includes('name == LABEL_PREVIEW_NAME ||'));
+const queueCode=q127.match(/void QueuePreview[^]*?\n}/)[0].replace('void QueuePreview(int x,int y)','function QueuePreview(x,y)');
+const resetCode=q127.match(/void ResetPreviewFrame[^]*?\n}/)[0].replace('void ResetPreviewFrame','function ResetPreviewFrame');
+new Function('assert', 'let previewX,previewY,previewDirty,previewReady,hintReady,paintedTime,paintedPrice,previewFast=true;'+queueCode+resetCode+
+ 'for(let i=0;i<10000;i++)QueuePreview(i,i+5);assert(previewDirty && previewX===9999 && previewY===10004);ResetPreviewFrame();assert(!previewDirty && !previewReady);')(assert);
+console.log('Hub 127: final geometry, label placement, pointer coalescing and cancellation checks passed');
