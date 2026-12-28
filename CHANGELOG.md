@@ -10,3 +10,5 @@ Phase 2 remains blocked. The legacy tool sources and original v112 installation 
 Exclude all seven new Hub buttons from the raise-on-creation trigger. Cancel only armed Fibo previews. WM Markets MT4 builds 1.24 and 1.25 both 0 errors and 0 warnings.
 ## 2026-12-28 · Phase 4 preview · EA 115
 Direct chart ticket buttons reuse the existing context, strategy, mental state and setup workflow. Revalidate account, ticket, symbol, market type and magic before saves. No native line modification. WM Markets MT4 compile 0 errors and 0 warnings. For rollback use EA 114 with Hub 1.25.
+## 2026-12-28 · Phase 5 static checks
+Added reproducible source checks and a Persian demo checklist. All static checks passed. Runtime regression, screenshot review and the Phase 1 gate remain outstanding. Only EX4 copies were installed, in separate WM Markets folders.
