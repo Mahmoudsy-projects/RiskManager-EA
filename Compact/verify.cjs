@@ -74,3 +74,12 @@ const resetCode=q127.match(/void ResetPreviewFrame[^]*?\n}/)[0].replace('void Re
 new Function('assert', 'let previewX,previewY,previewDirty,previewReady,hintReady,paintedTime,paintedPrice,previewFast=true;'+queueCode+resetCode+
  'for(let i=0;i<10000;i++)QueuePreview(i,i+5);assert(previewDirty && previewX===9999 && previewY===10004);ResetPreviewFrame();assert(!previewDirty && !previewReady);')(assert);
 console.log('Hub 127: final geometry, label placement, pointer coalescing and cancellation checks passed');
+
+const drag128=read('Compact/Hub128/Position.mqh');
+const capture=drag128.match(/void CaptureDrag[^]*?\n}/)[0].replace('void CaptureDrag(int x,int y)','function capture(x,y)').replace('int oldX','let oldX').replaceAll('MathMax','Math.max').replaceAll('MathMin','Math.min');
+new Function('assert','let dragX=0,dragY=0,dragDX=9,dragDY=6,dragMaxX=600,dragMaxY=400,dragDirty=false,outlineReady=true;'+capture+
+ 'for(let i=0;i<10000;i++)capture(i,i);assert(dragDirty && dragX===600 && dragY===400);capture(-1,-2);assert(dragX===0 && dragY===0);capture(352,216);assert(dragX===343 && dragY===210);dragDirty=false;capture(352,216);assert(!dragDirty);')(assert);
+assert(!body(drag128,'PaintDragFrame').includes('ObjectFind'));
+assert(body(drag128,'EndMove').includes('CHART_MOUSE_SCROLL,scrollBefore'));
+for(const file of ['Migration.mqh','Levels.mqh','RM_News.mqh','RM_SessionTime.mqh'])assert.equal(read('Compact/Hub128/'+file),read('Compact/Hub127/'+file));
+console.log('Hub 128: drag sampling, bounds, unchanged position and dependency comparisons passed');
