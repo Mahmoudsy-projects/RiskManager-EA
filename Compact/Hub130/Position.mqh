@@ -64,7 +64,7 @@ void PaintDragFrame(){
 void EndMove(bool save){
    if(dragKey=="") return;
    bool toggle=save && folded && MathAbs(dragX-hubLeft)+MathAbs(dragY-hubTop)<HubPx(4);
-   if(save && !toggle && (dragX!=hubLeft || dragY!=hubTop)) SaveOrigin(dragKey,dragX,dragY);
+   if(save && !toggle && (dragX!=hubLeft || dragY!=hubTop)) SaveOrigin("Hub130",dragX,dragY);
    if(outlineReady) for(int i=0;i<4;i++) ObjectDelete(0,edges[i]);
    outlineReady=false; dragDirty=false;
    ChartSetInteger(0,CHART_MOUSE_SCROLL,scrollBefore);

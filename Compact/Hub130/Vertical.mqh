@@ -20,6 +20,12 @@ void VCategory(int active,bool save){
    }
 }
 void VInit(){
+   // Import a legacy manual position once. Never write 1.29's position keys.
+   if(!GlobalVariableCheck(PosKey("Hub130Imported"))){
+      if(GlobalVariableCheck(PosKey("Hub")+"X") && GlobalVariableCheck(PosKey("Hub")+"Y"))
+         SaveOrigin("Hub130",SavedAxis("Hub","X",0,2147483647),SavedAxis("Hub","Y",0,2147483647));
+      GlobalVariableSet(PosKey("Hub130Imported"),1);
+   }
    string key=PosKey("Hub130Group");
    VCategory(GlobalVariableCheck(key)?(int)GlobalVariableGet(key):VActive(),false);
    key=PosKey("Hub130Fold");
@@ -107,8 +113,8 @@ void PositionButtons(bool moving=false){
    totalRows=VRows(all,rows);
    int oldX=hubLeft,oldY=hubTop,oldH=boxH,oldW=boxW,oldStep=stepY,oldHead=headH;
    int sx=-1,sy=-1;
-   if(!attached && GlobalVariableCheck(PosKey("Hub")+"X") && GlobalVariableCheck(PosKey("Hub")+"Y")){
-      sx=SavedAxis("Hub","X",0,hubWidth); sy=SavedAxis("Hub","Y",0,hubChartH);
+   if(!attached && GlobalVariableCheck(PosKey("Hub130")+"X") && GlobalVariableCheck(PosKey("Hub130")+"Y")){
+      sx=SavedAxis("Hub130","X",0,hubWidth); sy=SavedAxis("Hub130","Y",0,hubChartH);
    }
    VGeometry(totalRows,sx,sy);
    if(moving && visibleCount>0 && oldH==boxH && oldW==boxW && oldStep==stepY && oldHead==headH){
@@ -136,6 +142,7 @@ void PositionButtons(bool moving=false){
    MakeHandle(VName("Grip"));
    ObjectSetString(0,VName("Grip"),OBJPROP_TOOLTIP,attached?"AUTO_DOCK":"Drag to move");
    VExtra("Reset","R",hubLeft+boxW-2*side,hubTop,side,headH);
+   ObjectSetString(0,VName("Reset"),OBJPROP_TOOLTIP,attached?"First page":"Reset floating position");
    VExtra("Fold","-",hubLeft+boxW-side,hubTop,side,headH);
    string titles[4]={"Indicators","Labels","Drawing","Theme"};
    for(int k=0;k<4;k++){
@@ -195,7 +202,7 @@ bool VEvent(int id,int x,int y,string sp){
    if(category>=0){
       VCategory(VActive()==category?-1:category,true);
       pageStart=slotCount>=6?0:category;
-   }else if(sp==VName("Reset")){ResetOrigin("Hub");pageStart=0;}
+   }else if(sp==VName("Reset")){if(!attached) ResetOrigin("Hub130");pageStart=0;}
    else if(sp==VName("Next")) pageStart=pageStart+perPage>=totalRows?0:pageStart+perPage;
    else if(sp==VName("Prev")) pageStart=pageStart==0?totalRows-perPage:MathMax(0,pageStart-perPage);
    else return true;
