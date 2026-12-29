@@ -1,5 +1,9 @@
 # MT4 Compact
 
+## Hub 1.30 · local preview for EA 122
+Vertical accordion with paged overflow, a manual HUB + toggle and chart-local AUTO_DOCK / FREE_FLOAT. Standalone starts at the upper right when no position exists. Removed idle collapse and outbound news refresh requests. News uses existing cache data. [Guide and validation](Compact/Hub130/Guide-FA.md) · [1.29 inventory](Compact/Hub130/Inventory.md). No EA changes.
+
+
 ## 2026-12-29 · EA 122 + Hub 1.29
 Open Risk and Floating adapt to chart width with full, abbreviated or stacked labels. Bar height, risk calculations and trading behavior are unchanged. [Persian guide](Compact/Release-FA.md) and [verification](Compact/Verification-v122-FA.md).
 
