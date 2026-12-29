@@ -1,5 +1,9 @@
 # MT4 Compact
 
+## EA 124 + Hub 1.31 · local archive
+The EA header now has a six-dot grip. Hub opens on its home page with all categories collapsed and identifies the draggable header in free mode. [Persian guide](Compact/Release-FA.md) · [Validation](Compact/Verification-v124-FA.md).
+
+
 ## 2026-12-29 · EA 123 + Hub 1.30 · approved locally
 EA 123 adds DPI-aware initial clearance for the Hub toggle while respecting saved positions. Reset the EA position with R to use the new default. No trading changes. [Persian guide](Compact/Release-FA.md) and [verification](Compact/Verification-v123-FA.md).
 
