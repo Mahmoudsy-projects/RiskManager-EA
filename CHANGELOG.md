@@ -1,5 +1,13 @@
 # MT4 Compact
 
+## 2026-12-29 · EA 121 + Hub 1.29
+- EA 118 hides tagged prompts and clears stale reference and preview objects. EA 119 suppresses new BE arrows.
+- EA 120 adds scoped manual BE with per-symbol quotes, ticket revalidation and tighter-stop protection.
+- EA 121 limits Manage visibility to matching open positions on the chart symbol. ALL remains cross-symbol.
+- Hub 1.29 moves Session and Key Time under the tabs, beside WMAP.
+- [Persian guide](Compact/Release-FA.md) and [verification](Compact/Verification-v121-FA.md).
+
+
 ## 2026-12-28 · EA 117 + Hub 1.28
 Hide Objects keeps the Hub background, controls and drag handle visible. Hub 1.28 stays unchanged. See [Persian guide](Compact/Release-FA.md) and [verification](Compact/Verification-v117-FA.md).
 
