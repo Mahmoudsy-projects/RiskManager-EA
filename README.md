@@ -4,7 +4,7 @@ A risk-management and trade-discipline toolkit for MetaTrader. It is **not** a t
 
 | Component | Platform | Version | Folder |
 |---|---|---|---|
-| RiskManager EA | MT4 | v121 | `Compact/EA121/` |
+| RiskManager EA | MT4 | v122 | `Compact/EA122/` |
 | Strategy list data | MT4 | v107 | `MT4/MQL4_Files/` |
 | Executive Hub (indicator) | MT4 | v1.29 | `Compact/Hub129/` |
 | RiskManager EA | MT5 | v75.19 | `MT5/RiskManager_EA_MT5/` |
@@ -12,7 +12,7 @@ A risk-management and trade-discipline toolkit for MetaTrader. It is **not** a t
 
 ## MT4 Compact
 
-EA v121 and Hub v1.29 are the user-approved UI pair. [Persian installation and rollback guide](Compact/Release-FA.md). [Verification notes](Compact/Verification-v121-FA.md). Manage follows the chart symbol. Manual Break Even supports ALL, BY TRADE and BY CHART. Session and Key Time sit beside WMAP. Full trade execution regression remains unverified.
+EA v122 and Hub v1.29 are the user-approved UI pair. [Persian installation and rollback guide](Compact/Release-FA.md). [Verification notes](Compact/Verification-v122-FA.md). Open Risk and Floating switch to shorter captions or two lines on narrower charts. Manage follows the chart symbol. Manual Break Even supports ALL, BY TRADE and BY CHART. Session and Key Time sit beside WMAP. Full trade execution regression remains unverified.
 
 ## Earlier milestones
 The Key Time WINDOW changes are in MT4 EA **v112** and MT5 EA **v75.19**. MT5 compilation and terminal validation remain pending.
@@ -26,7 +26,7 @@ Both MT4 builds compiled with **0 errors and 0 warnings**. Geometry checks cover
 2026-11-22: MT4 EA **v111** (Half Close BY TRADE / ACTIVE CHART updates) was **compiled, tested, and in daily use**, as explicitly confirmed by Mahmoud on 2026-11-22. MT4 Hub **1.23**, MT5 EA **v75.17** and MT5 Hub **1.17** were compiled and tested by Mahmoud on 2026-11-19 (confirmed by the author; see `New-Graphic-Design/CHANGELOG.md`).
 
 ## Install (MT4)
-1. Copy Compact/EA121 to MQL4/Experts/RM Compact 121 and compile RiskManager_EA_v121.mq4.
+1. Copy Compact/EA122 to MQL4/Experts/RM Compact 122 and compile RiskManager_EA_v122.mq4.
 2. Copy Compact/Hub129 to MQL4/Indicators/RM Compact 129 and compile ExecutiveHub_v1.29.mq4.
 3. For fresh installs only, copy MT4/MQL4_Files/RM_StrategySetups.txt into MQL4/Files if absent. Preserve existing data.
 
@@ -38,7 +38,7 @@ Both MT4 builds compiled with **0 errors and 0 warnings**. Geometry checks cover
 
 ## Docs
 - `docs/changelogs/` — one changelog per version (Persian).
-- Persian user guides: [MT4 Compact v121 / Hub 1.29](docs/guide/MT4-Compact-v121-Hub1.29-FA.pdf) and [MT5 v75.19 / Hub 1.17](docs/guide/RiskManager_Workstation_UserGuide_FA_MT5_v75.19_Hub1.17.pdf). Older PDFs are kept for history.
+- Persian user guides: [MT4 Compact v122 / Hub 1.29](docs/guide/MT4-Compact-v122-Hub1.29-FA.pdf) and [MT5 v75.19 / Hub 1.17](docs/guide/RiskManager_Workstation_UserGuide_FA_MT5_v75.19_Hub1.17.pdf). Older PDFs are kept for history.
 - `docs/reports/` — delivery reports.
 
 ## Tags

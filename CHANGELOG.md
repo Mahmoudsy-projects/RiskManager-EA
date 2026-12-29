@@ -1,5 +1,9 @@
 # MT4 Compact
 
+## 2026-12-29 · EA 122 + Hub 1.29
+Open Risk and Floating adapt to chart width with full, abbreviated or stacked labels. Bar height, risk calculations and trading behavior are unchanged. [Persian guide](Compact/Release-FA.md) and [verification](Compact/Verification-v122-FA.md).
+
+
 ## 2026-12-29 · EA 121 + Hub 1.29
 - EA 118 hides tagged prompts and clears stale reference and preview objects. EA 119 suppresses new BE arrows.
 - EA 120 adds scoped manual BE with per-symbol quotes, ticket revalidation and tighter-stop protection.
