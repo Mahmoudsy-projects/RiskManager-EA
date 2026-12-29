@@ -1,0 +1,167 @@
+#include "Position.mqh"
+const bool CompactLayout=true;
+bool reportOpen=false,showManage=false;
+int reportX,reportY,reportW,reportH,barY;
+
+int ComputeBodyH(){
+   if(g_minimized) return 0;
+   if(g_dashboardMode==DASH_UTILITY) return GP+7*(ACT_H+GP);
+   return GP+2*(ACT_H+GP)+2*(MP_H+GP)+(showManage?SC(18)+5*(ACT_H+GP):0);
+}
+bool InsideBox(int x,int y,int left,int top,int w,int h){
+   return x>=left && y>=top && x<left+w && y<top+h;
+}
+bool CompactHit(int x,int y){
+   if(y>=barY || (reportOpen && InsideBox(x,y,reportX,reportY,reportW,reportH))) return true;
+   if((g_fullCloseMenuOpen || g_halfCloseMenuOpen) &&
+      InsideBox(x,y,g_closeMenuAnchorX,g_closeMenuAnchorY,g_closeMenuAnchorW,2*(CLOSE_GRID_ROW_H+CLOSE_GRID_GAP))) return true;
+   string bg="DrawPanel_HubBg";
+   if(ObjectFind(0,bg)<0) return false;
+   int top=(int)ObjectGetInteger(0,bg,OBJPROP_YDISTANCE);
+   return InsideBox(x,y,(int)ObjectGetInteger(0,bg,OBJPROP_XDISTANCE),top-SC(20),
+      (int)ObjectGetInteger(0,bg,OBJPROP_XSIZE),(int)ObjectGetInteger(0,bg,OBJPROP_YSIZE)+SC(20));
+}
+void CompactHeader(string key,int x,int y,int w){
+   string n=P+key+"_GRIP";
+   RectC(n,x,y,w-SC(42),SC(21),TH_TITLEBAR,CORNER_LEFT_UPPER);
+   MakeHandle(n);
+   BtnC(P+key+"_RESET",x+w-SC(42),y,SC(21),SC(21),"R",TH_TAB,0,7);
+   ObjectSetString(0,P+key+"_RESET",OBJPROP_TOOLTIP,"Reset position");
+}
+#include "ReportWindow.mqh"
+
+void CompactBar(){
+   g_statusBoxTop=barY;
+   RectC(P+"COMPACT",0,barY,dashboardW,SC(30),TH_PANEL_BG,0);
+   string ids[6]={"L_STATUS","L_RISKINFO","L_TRISK","L_FDD","L_MKTCD","L_BEHCD"};
+   int ends[6]={21,39,56,74,87,100};
+   int room=dashboardW*17/100-SC(6),pt=SCF(8);
+   barMetrics=METRIC_FULL;
+   if(FitPoints("Open Risk: 0.00%/5.00%","Arial Bold",pt,room,SC(30))<pt ||
+      FitPoints("Floating: -0.00% / 2.00%","Arial Bold",pt,room,SC(30))<pt)
+      barMetrics=FitPoints("Float -0.00%/2.00%","Arial Bold",pt,room,SC(30))==pt ? METRIC_SHORT : METRIC_STACK;
+   int x=0;
+   for(int j=0;j<6;j++){
+      int end=dashboardW*ends[j]/100;
+      if(j>0) RectC(P+"SEP"+(string)j,x,barY+SC(5),1,SC(20),TH_NEUTRAL,0);
+      if((j==2 || j==3) && barMetrics==METRIC_STACK){
+         string title=j==2?"Open Risk":"Floating";
+         if(FitPoints(title,"Arial Bold",pt,end-x-SC(6),SC(15))<pt)
+            title=j==2?"Open":"Float";
+         LblCC(P+ids[j]+"_HEAD",x,barY,end-x,SC(15),title,RM_Txt(TH_NEUTRAL),8,true,0);
+         LblCC(P+ids[j],x,barY+SC(15),end-x,SC(30)-SC(15),"",TH_NEUTRAL,8,true,0);
+      }else LblCC(P+ids[j],x,barY+(j==0?SC(8):0),end-x,j==0?SC(14):SC(30),"",TH_NEUTRAL,8,true,0);
+      if(j==0) LblCC(P+"L_STATUS2",x,barY+SC(15),end-x,SC(14),"",TH_NEUTRAL,7,false,0);
+      x=end;
+   }
+}
+void CompactOrder(bool market,int x,int y,int w){
+   string b=P+(market?"BTN_MARKET":"BTN_PENDING");
+   string n=P+(market?"L_MKT":"L_PND");
+   BtnC(b,x,y,w,MP_H,"",market?clrWhite:clrGainsboro,0,9);
+   ObjectSetInteger(0,b,OBJPROP_ZORDER,PANEL_ZORDER_FG_TOP);
+   int lh=SC(17);
+   LblCC(n+"1",x,y+MP_H/2-lh,w,lh,market?"MARKET":"PENDING",TH_WHITE,9,true);
+   LblCC(n+"2",x,y+MP_H/2,w,lh,"ORDER",TH_WHITE,9,true);
+}
+void BuildPanel(){
+   dashboardW=(int)ChartGetInteger(0,CHART_WIDTH_IN_PIXELS);
+   dashboardH=(int)ChartGetInteger(0,CHART_HEIGHT_IN_PIXELS,0);
+   if(g_dashboardMode==DASH_REPORTS) g_dashboardMode=DASH_UTILITY;
+   showManage=HasChartPosition();
+   cellCount=0;
+   // Reserve expansion space even while flat so the order buttons stay fixed.
+   ApplyLayoutScale(MathMax(0.5,MathMin(dashboardH/470.0,dashboardW/130.0)));
+   PW=SC(110); TH=SC(g_minimized?42:68); MX=SC(5); GP=SC(4);
+   ACT_H=SC(28); MP_H=SC(42);
+   barY=MathMax(0,dashboardH-SC(30));
+   int full=SC(68)+GP+7*(ACT_H+GP)+2*(MP_H+GP)+SC(18);
+   int x=SavedAxis("EA","X",PanelRight?dashboardW-PW-PanelX:PanelX,dashboardW-PW);
+   int y=SavedAxis("EA","Y",PanelY,barY-full);
+   dashboardX=x; dashboardY=y;
+   int bx=x+MX,cy=y+TH+GP,w=CW;
+   RectC(P+"TITLEBAR",x,y,PW,TH,TH_TITLEBAR,0);
+   CompactHeader("EA",x,y,PW);
+   LblCC(P+"TITLE",x,y+SC(21),PW,SC(20),"RISK MANAGER",TH_WHITE,8,true);
+   BtnC(P+"BTN_MIN",x+PW-SC(21),y,SC(21),SC(21),g_minimized?"+":"-",TH_TAB,0,8);
+   CompactBar();
+   ObjectSetString(0,P+"TITLE",OBJPROP_TOOLTIP,"Risk Manager v122");
+   if(!g_minimized){
+      RectC(P+"BG",x,y+TH,PW,ComputeBodyH(),TH_PANEL_BG,0);
+      bool trading=g_dashboardMode==DASH_TRADING;
+      BtnC(P+"BTN_DASH_TRADING",bx,y+SC(42),w/2,SC(25),"Trading",trading?TH_TAB_ACTIVE:TH_TAB,0,7);
+      BtnC(P+"BTN_DASH_UTILITY",bx+w/2,y+SC(42),w-w/2,SC(25),"Utility",trading?TH_TAB:TH_TAB_ACTIVE,0,7);
+      if(trading){
+         BtnC(P+"BTN_RISKTOGGLE",bx,cy,w,ACT_H,"Risk",TH_BTN,0,8); cy+=ACT_H+GP;
+         BtnC(P+"BTN_RR",bx,cy,w,ACT_H,RRLabelText(),TH_BTN,0,8); cy+=ACT_H+GP;
+         CompactOrder(true,bx,cy,w); cy+=MP_H+GP;
+         CompactOrder(false,bx,cy,w); cy+=MP_H+GP;
+         if(showManage){
+            LblCC(P+"MANAGE",bx,cy,w,SC(18),"MANAGE",TH_NEUTRAL,7,true);cy+=SC(18);
+            string keys[5]={"BE","HALF","FULL","TRAIL","SCALEIN"};
+            string texts[5]={"Break Even","Half Close","Bulk Close","Auto Trail","Scale-in"};
+            for(int i=0;i<5;i++){
+               BtnC(P+"BTN_"+keys[i],bx,cy,w,ACT_H,texts[i],TH_BTN,0,8);
+               cy+=ACT_H+GP;
+            }
+            int menuW=MathMin(SC(220),MathMax(1,MathMax(x,dashboardW-x-PW)-GP));
+            g_halfCloseMenuAnchorW=g_closeMenuAnchorW=menuW;
+            g_halfCloseMenuAnchorX=g_closeMenuAnchorX=(x>=menuW+GP?x-menuW-GP:x+PW+GP);
+            g_halfCloseMenuAnchorY=g_closeMenuAnchorY=cy-3*(ACT_H+GP);
+            UpdateTrailButton();
+         }
+         UpdateHalfRiskButton(); UpdateRRButton(); UpdateModeButtons();
+      } else {
+         string ids[7]={"BEREF","HISTORY","MARKERS","HIDEOBJ","EXPORTCSV","TAGTRADES","OPENREPORT"};
+         string captions[7]={"BE Ref Line","History","Markers","Hide Objects","Export CSV","Tag Trades","Reports"};
+         for(int k=0;k<7;k++){
+            BtnC(P+"BTN_"+ids[k],bx,cy,w,ACT_H,captions[k],TH_BTN,0,8);
+            cy+=ACT_H+GP;
+         }
+         UpdateBERefButton(); UpdateHistoryButton(); UpdateMarkersButton(); UpdateHideObjButton(); UpdateTagTradesButton();
+      }
+   }
+   if(reportOpen){
+      reportW=MathMin(SC(300),dashboardW);
+      reportH=SC(24)+PERF_HDR_H+REPORTS_HDR_H+2*SC(3)+3*PERF_ROW_H+2*PERF_BOX_PAD+REPORTS_TAB_H+3*REPORTS_ROW_H+2*REPORTS_BOX_PAD+3*GP;
+      reportX=SavedAxis("Report","X",x>reportW?x-reportW-GP:x+PW+GP,dashboardW-reportW);
+      if(reportX<x+PW && reportX+reportW>x){
+         if(x>=reportW+GP) reportX=x-reportW-GP;
+         else if(x+PW+GP+reportW<=dashboardW) reportX=x+PW+GP;
+      }
+      reportY=SavedAxis("Report","Y",y,barY-reportH);
+      CompactReport();
+   }
+   UpdateRiskDisplay(); UpdateFloatingDisplay(); UpdateCooldownDisplay();
+   UpdatePLDisplay(); UpdateReportsDisplay(); UpdateSystemStatus(); UpdateUntaggedReminder(); ChartRedraw();
+}
+void CompactRebuild(){
+   g_fullCloseMenuOpen=false; g_halfCloseMenuOpen=false;
+   ObjectsDeleteAll(0,P); BuildPanel();
+}
+// Same symbol, magic and open market orders as the chart's tag buttons.
+bool HasChartPosition(){
+   for(int i=OrdersTotal()-1;i>=0;i--){
+      if(OrderSelect(i,SELECT_BY_POS,MODE_TRADES) && DirectEligible()) return true;
+   }
+   return false;
+}
+void CompactPoll(){
+   if(showManage!=(HasChartPosition())) CompactRebuild();
+}
+bool CompactEvent(int id,long lp,double dp,string sp){
+   if(id==CHARTEVENT_CUSTOM+124 && sp=="RMH124_NEWS" && !IsTesting()){
+      CompactNewsRefresh();
+      return true;
+   }
+
+
+   if(id!=CHARTEVENT_OBJECT_CLICK) return false;
+   if(reportOpen && (sp==P+"BTN_BE" || sp==P+"BTN_HALF" || sp==P+"BTN_FULL" || sp==P+"BTN_TAGTRADES" || sp==P+"BTN_SCALEIN")){
+      reportOpen=false; CompactRebuild();
+   }
+   if(sp==P+"EA_RESET" || sp==P+"Report_RESET") ResetOrigin(sp==P+"EA_RESET"?"EA":"Report");
+   else if(sp==P+"BTN_OPENREPORT" || sp==P+"REP_X") reportOpen=(sp!=P+"REP_X");
+   else return false;
+   CompactRebuild(); return true;
+}
