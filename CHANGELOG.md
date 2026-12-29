@@ -1,5 +1,25 @@
 # MT4 Compact
 
+## 2026-12-29 · EA 123 + Hub 1.30 · approved locally
+EA 123 adds DPI-aware initial clearance for the Hub toggle while respecting saved positions. Reset the EA position with R to use the new default. No trading changes. [Persian guide](Compact/Release-FA.md) and [verification](Compact/Verification-v123-FA.md).
+
+
+## Hub 1.30 · local preview for EA 122
+Vertical accordion with paged overflow, a manual HUB + toggle and chart-local AUTO_DOCK / FREE_FLOAT. Standalone starts at the upper right when no position exists. Removed idle collapse and outbound news refresh requests. News uses existing cache data. [Guide and validation](Compact/Hub130/Guide-FA.md) · [1.29 inventory](Compact/Hub130/Inventory.md). No EA changes.
+
+
+## 2026-12-29 · EA 122 + Hub 1.29
+Open Risk and Floating adapt to chart width with full, abbreviated or stacked labels. Bar height, risk calculations and trading behavior are unchanged. [Persian guide](Compact/Release-FA.md) and [verification](Compact/Verification-v122-FA.md).
+
+
+## 2026-12-29 · EA 121 + Hub 1.29
+- EA 118 hides tagged prompts and clears stale reference and preview objects. EA 119 suppresses new BE arrows.
+- EA 120 adds scoped manual BE with per-symbol quotes, ticket revalidation and tighter-stop protection.
+- EA 121 limits Manage visibility to matching open positions on the chart symbol. ALL remains cross-symbol.
+- Hub 1.29 moves Session and Key Time under the tabs, beside WMAP.
+- [Persian guide](Compact/Release-FA.md) and [verification](Compact/Verification-v121-FA.md).
+
+
 ## 2026-12-28 · EA 117 + Hub 1.28
 Hide Objects keeps the Hub background, controls and drag handle visible. Hub 1.28 stays unchanged. See [Persian guide](Compact/Release-FA.md) and [verification](Compact/Verification-v117-FA.md).
 

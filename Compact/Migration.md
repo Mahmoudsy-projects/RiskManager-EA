@@ -1,4 +1,4 @@
-> Historical preview. See [EA 117 + Hub 1.28](Release-FA.md) and [verification](Verification-v117-FA.md).
+> Historical preview. See [EA 123 + Hub 1.30](Release-FA.md) and [verification](Verification-v123-FA.md).
 
 # Seven-tool migration checklist
 All seven are experimental. Static comparison of v112 functions against Levels.mqh passed after stripping trailing whitespace. Runtime equivalence remains open in every row.
