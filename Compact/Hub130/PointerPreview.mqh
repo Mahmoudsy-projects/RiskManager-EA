@@ -50,9 +50,7 @@ void PumpPreview(){
    bool label=(armedLabel!="");
    if(!label){
       if(y>=hubBottomLimit || (x>=eaLeft && x<eaLeft+eaW && y>=eaTop && y<eaTop+eaH)) return;
-      int left=hubLeft-hubPad;
-      if(x>=left && x<left+PanelContentWidth()+2*hubPad && y>=hubTop-hubPad-HubPx(16) &&
-         y<=hubTop+2*hubHeight+g_effBtnGap+hubPad) return;
+      if(HubInside(x,y)) return;
       if(!hintReady){
          hintReady=ObjectCreate(0,LN_FIBOCURSOR,OBJ_LABEL,0,0,0) || ObjectFind(0,LN_FIBOCURSOR)>=0;
          ObjectSetInteger(0,LN_FIBOCURSOR,OBJPROP_SELECTABLE,false);

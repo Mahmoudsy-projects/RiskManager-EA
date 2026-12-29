@@ -63,11 +63,13 @@ void PaintDragFrame(){
 }
 void EndMove(bool save){
    if(dragKey=="") return;
-   if(save) SaveOrigin(dragKey,dragX,dragY);
+   bool toggle=save && folded && MathAbs(dragX-hubLeft)+MathAbs(dragY-hubTop)<HubPx(4);
+   if(save && !toggle && (dragX!=hubLeft || dragY!=hubTop)) SaveOrigin(dragKey,dragX,dragY);
    if(outlineReady) for(int i=0;i<4;i++) ObjectDelete(0,edges[i]);
    outlineReady=false; dragDirty=false;
    ChartSetInteger(0,CHART_MOUSE_SCROLL,scrollBefore);
    dragKey=""; dragGuard=true; dragEnd=GetTickCount();
+   if(toggle) VToggle();
 }
 void DragWatch(){
    if(dragKey!="" && GetTickCount()-dragAt>4000) EndMove(false);
@@ -110,12 +112,10 @@ bool DragInput(int id,long lp,double dp,string flags){
 }
 
 bool SelectGrip(int x,int y){
-   string grip=PFX+"Btn_Grip";
-   if(!GripContains(grip,x,y)) return false;
-   dragKey="Hub";dragW=(int)ObjectGetInteger(0,HUB_BG_NAME,OBJPROP_XSIZE);
-   dragH=(int)ObjectGetInteger(0,HUB_BG_NAME,OBJPROP_YSIZE)+HubPx(16);
-   dragDX=x-(int)ObjectGetInteger(0,grip,OBJPROP_XDISTANCE);
-   dragDY=y-(int)ObjectGetInteger(0,grip,OBJPROP_YDISTANCE);
+   if(attached || !HubInside(x,y)) return false;
+   if(!folded && !GripContains(VName("Grip"),x,y)) return false;
+   dragKey="Hub";dragW=boxW;dragH=boxH;
+   dragDX=x-hubLeft; dragDY=y-hubTop;
    return true;
 }
 void ReflowAfterDrag(){PositionButtons(true);ChartRedraw();}

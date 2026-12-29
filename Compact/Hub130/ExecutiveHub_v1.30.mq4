@@ -1,6 +1,6 @@
 //+------------------------------------------------------------------+
 //|                                                ExecutiveHub.mq4   |
-//|                   Executive Hub — v1.14 (MT4)                     |
+//|                   Executive Hub — v1.30 (MT4)                     |
 //|  Author: MAHMOUD SEYEDI                                           |
 //|                                                                    |
 //|  هاب اجرایی واحد — همه‌ی ابزارهای «ابجکت‌محور» (که به‌خاطر نداشتن       |
@@ -354,21 +354,13 @@ void LoadHubLabels()
 // همان الگوی EnsureContextChecklistSeed: فایل نبود -> seed؛ فایل بود ولی نسخه‌ی GV قدیمی -> بکاپ + جایگزینی یک‌باره با پیش‌فرض.
 void EnsureHubLabelsSeed()
 {
-   bool haveVer = GlobalVariableCheck(GV_HUB_LABELS_VERSION) && (int)GlobalVariableGet(GV_HUB_LABELS_VERSION) >= HUB_LABELS_VERSION;
 
    if(!FileIsExist(HUB_LABELS_FILE))
    {
       WriteDefaultHubLabels();
       GlobalVariableSet(GV_HUB_LABELS_VERSION, HUB_LABELS_VERSION);
    }
-   else if(!haveVer)
-   {
-      if(!FileCopy(HUB_LABELS_FILE, 0, HUB_LABELS_BACKUP, FILE_REWRITE))
-         Print("ExecutiveHub: label file backup failed, error ", GetLastError());
-      WriteDefaultHubLabels();
-      GlobalVariableSet(GV_HUB_LABELS_VERSION, HUB_LABELS_VERSION);
-      Print("ExecutiveHub: label file migrated to v", HUB_LABELS_VERSION, " default (old file backed up to ", HUB_LABELS_BACKUP, ")");
-   }
+   // A missing version flag must not replace a user-edited labels file.
    LoadHubLabels();
 }
 
@@ -595,6 +587,7 @@ bool IsHubPanelOwnedObject(string name)
 
 void RaiseHubPanelToFront()
 {
+   VRemove();
    ObjectDelete(0, HUB_BG_NAME);
    HubDeleteShadows();   // v1.23
    ObjectDelete(0, BTN_MASTER_DRAW);
@@ -627,10 +620,11 @@ void RaiseHubPanelToFront()
    CreateButtons();
    CreateLabelButtons();
    PositionButtons();
-   ApplyDrawMinimizedState();
-   ApplyLabelsMinimizedState();
-   ApplyIndicatorsMinimizedState();
-   ApplyThemeMinimizedState();   // v1.17 (FEAT-052)
+   MigratedColors();
+   RefreshButtonColors();
+   if(armedLabel!="") for(int i=0;i<LABEL_COUNT;i++)
+      if(LabelList[i]==armedLabel) HubSetBg(LabelButtonName(i),CLR_SUBTOGGLE_ACTIVE);
+
    //--- BUG-FIX (v1.07, lag): single redraw here now that the Apply*
    //--- functions no longer redraw themselves.
    ChartRedraw();
@@ -702,16 +696,7 @@ bool   gIndicatorsMinimized = false; // پایه‌ی هاب - ابزارهای 
 bool   gThemeMinimized = true;       // v1.17 (FEAT-052): کشوی Theme (چهارمین کشوی هم‌محل)
 int    g_themeActive = -1;           // v1.17 (FEAT-052): اندیس تم فعال (0..6) یا -1 = هیچ (Original / ناشناخته)
 
-//--- FEATURE (v1.01, Feature 4): auto-minimize idle tracking. Single "last
-//--- Hub interaction" timestamp updated on ANY click on ANY Hub-owned object
-//--- (identified by the PFX prefix shared by every Hub object name) - not a
-//--- separate timer per category. Since only one of the three categories
-//--- (Draw/Label/Indicator) can ever be expanded at a time (mutual exclusion,
-//--- confirmed by Mahmoud), at most one auto-collapse ever fires per idle
-//--- period. Hub-only - RiskManager EA's own RM_Dashboard.mqh panel is a
-//--- completely separate file/prefix and is untouched by this.
-datetime gHubLastInteraction = 0;
-#define HUB_AUTO_MINIMIZE_IDLE_SECONDS 60
+// Accordion visibility is manually controlled.
 
 //--- BUG-FIX (v1.03): the v1.02 fix called RaiseHubPanelToFront() (which
 //--- deletes/recreates ~40 panel objects) SYNCHRONOUSLY on every single
@@ -735,11 +720,13 @@ datetime gHubLastInteraction = 0;
 bool g_hubNeedsRaise = false;
 
 //+------------------------------------------------------------------+
-#include "Position.mqh"
 int hubLeft=0;
+#include "Docking.mqh"
+#include "Position.mqh"
 #include "Levels.mqh"
 #include "Migration.mqh"
 #include "PointerPreview.mqh"
+#include "Vertical.mqh"
 int OnInit()
 {
    EnsureHubLabelsSeed();  // v1.15: قبل از هر چیزی که LabelList رو می‌خونه (CreateLabelButtons، ...)
@@ -787,6 +774,7 @@ int OnInit()
    if(!GlobalVariableCheck(PFX + "ThemeMinimized_" + Symbol()))      gThemeMinimized = true;   // v1.17 (FEAT-052)
    //--- v1.17 (FEAT-052): فقط برای هایلایت دکمه‌ها - اگر رنگ فعلی چارت دقیقاً یکی از ۷ تم باشد همان فعال نشان داده می‌شود.
    //--- (یک‌بار در شروع؛ هیچ اعمال مجددی روی چارت انجام نمی‌شود.)
+   VInit();
    g_themeActive = Theme_DetectActive();
 
    //--- FEATURE (v1.08, Item 2): must run before CreateButtons()/
@@ -800,10 +788,8 @@ int OnInit()
    CreateButtons();
    CreateLabelButtons();
    PositionButtons();
-   ApplyDrawMinimizedState();
-   ApplyLabelsMinimizedState();
-   ApplyIndicatorsMinimizedState();
-   ApplyThemeMinimizedState();   // v1.17 (FEAT-052)
+   MigratedColors();
+   RefreshButtonColors();
    ChartRedraw();
    ChartSetInteger(0, CHART_EVENT_MOUSE_MOVE, true);
 
@@ -814,7 +800,7 @@ int OnInit()
    //--- FEATURE (v1.01, Feature 4): start the idle clock at EA load, not at
    //--- zero - avoids an immediate false "already idle" auto-collapse before
    //--- the trader has interacted with the Hub at all this session.
-   gHubLastInteraction = TimeCurrent();
+
 
    //--- ماژول ۱: POC (رفتار عیناً از POC.mq4 مستقل، فقط دکمه‌اش حالا
    //--- زیرمجموعه‌ی ردیف Indicator هاب می‌شینه، نه یه دکمه‌ی مجزا)
@@ -931,7 +917,7 @@ int OnInit()
 
 void OnDeinit(const int reason)
 {
-   ObjectDelete(0,PFX+"Btn_Grip"); ObjectDelete(0,PFX+"Btn_Reset");
+   VRemove();
    EndMove(false);
    MigratedStop();
    ObjectDelete(0, BTN_FA);
@@ -1096,6 +1082,7 @@ void OnTimer()
       DragWatch();
       if(dragKey!=""){ PaintDragFrame(); return; }
    }
+   VWatch();
    PumpPreview();
    static uint lastMaintenance=0;
    uint now=GetTickCount();
@@ -1128,55 +1115,7 @@ void OnTimer()
          MTFCP_UpdateCountdownLabel();
    }
 
-   //--- FEATURE (v1.01, Feature 4): auto-minimize whichever category is
-   //--- currently expanded after HUB_AUTO_MINIMIZE_IDLE_SECONDS of no click
-   //--- on any Hub object. Reuses the exact same collapse code path
-   //--- (SavePersistedBool + Apply*MinimizedState) the master button's own
-   //--- click handler already uses, so persistence/visual update stays
-   //--- consistent. Only one category can ever be expanded at a time, so at
-   //--- most one of these three fires.
-   if(!g_fiboArmedRR && !g_fiboArmedMeasure && TimeCurrent() - gHubLastInteraction >= HUB_AUTO_MINIMIZE_IDLE_SECONDS)
-   {
-      bool collapsed = false;
-      if(!gDrawMinimized)
-      {
-         gDrawMinimized = true;
-         SavePersistedBool("DrawMinimized", true);
-         ApplyDrawMinimizedState();
-         collapsed = true;
-      }
-      else if(!gLabelsMinimized)
-      {
-         gLabelsMinimized = true;
-         SavePersistedBool("LabelsMinimized", true);
-         ApplyLabelsMinimizedState();
-         collapsed = true;
-      }
-      else if(!gIndicatorsMinimized)
-      {
-         gIndicatorsMinimized = true;
-         SavePersistedBool("IndicatorsMinimized", true);
-         ApplyIndicatorsMinimizedState();
-         collapsed = true;
-      }
-      else if(!gThemeMinimized)   // v1.17 (FEAT-052)
-      {
-         gThemeMinimized = true;
-         SavePersistedBool("ThemeMinimized", true);
-         ApplyThemeMinimizedState();
-         collapsed = true;
-      }
-      //--- BUG-FIX (v1.07, lag): Apply*MinimizedState() no longer calls
-      //--- UpdateHubBackground()/ChartRedraw() itself (see those
-      //--- functions) - PositionButtons() (which shrinks the panel back
-      //--- down now that a category closed) + one ChartRedraw() belong here
-      //--- instead, same as the master-button click handlers.
-      if(collapsed)
-      {
-         PositionButtons();
-         ChartRedraw();
-      }
-   }
+
 
    //--- BUG-FIX (v1.03): debounced raise - see g_hubNeedsRaise. At most one
    //--- RaiseHubPanelToFront() per second, regardless of how many objects
@@ -1193,26 +1132,7 @@ void OnTimer()
 //| داشته باشه) پیدا نشه - یعنی یه "Delete All Objects" دستی همه‌چیز رو    |
 //| پاک کرده - کل پنل (دکمه‌ها + پس‌زمینه) از نو ساخته می‌شه.                |
 //+------------------------------------------------------------------+
-void CheckHubIntegrity()
-{
-   if(ObjectFind(0, HUB_BG_NAME) < 0)
-   {
-      CreateButtons();
-      CreateLabelButtons();
-      PositionButtons();
-      ApplyDrawMinimizedState();
-      ApplyLabelsMinimizedState();
-      ApplyIndicatorsMinimizedState();
-      ApplyThemeMinimizedState();   // v1.17 (FEAT-052)
-      ChartRedraw();
-   }
-   else if(ReadEaBounds() || hubDpi!=HubDpi() || hubWidth!=UsableChartWidth() ||
-           hubChartH!=ChartGetInteger(0,CHART_HEIGHT_IN_PIXELS,0))
-   {
-      PositionButtons();
-      ChartRedraw();
-   }
-}
+
 
 
 //+------------------------------------------------------------------+
@@ -2808,31 +2728,7 @@ void CreateButtons()
    Theme_CreateButtons();   // v1.17 (FEAT-052): دکمه‌ی مادر چهارم + کشوی Theme
 }
 
-void ApplyDrawMinimizedState()
-{
-   if(gDrawMinimized) CancelDrawing();
 
-   long tf = gDrawMinimized ? OBJ_NO_PERIODS : OBJ_ALL_PERIODS;
-   string names[TOOL_COUNT_ITEMS] = {BTN_FA, BTN_FB, BTN_FC, BTN_FD, BTN_HA, BTN_HB, BTN_PATH, BTN_LINE, BTN_PATH2, BTN_LINE2, BTN_HLINE, BTN_DASH};
-   for(int i = 0; i < TOOL_COUNT_ITEMS; i++)
-      ObjectSetInteger(0, names[i], OBJPROP_TIMEFRAMES, tf);
-   // v1.14 (اصلاح): BTN_MEASURE عمداً بیرون آرایه‌ی TOOL_COUNT_ITEMS/گرید موند (تا چیدمان گرید
-   // اصلی دست‌نخورده بمونه - فضای خالی زیر دکمه‌های مادر) ولی باید همون رفتار show/hide رو داشته
-   // باشه که بقیه‌ی ابزارهای Draw دارن.
-   ObjectSetInteger(0, BTN_MEASURE, OBJPROP_TIMEFRAMES, tf);
-   ObjectSetString(0, BTN_MASTER_DRAW, OBJPROP_TEXT, gDrawMinimized ? "Draw +" : "Draw −");
-   HubSetBg(BTN_MASTER_DRAW, gDrawMinimized ? CLR_INACTIVE_GRAY : HubClrMaster());
-   HubSyncShadows();   // v1.23
-   //--- BUG-FIX (v1.07, lag): UpdateHubBackground()+ChartRedraw() removed
-   //--- from here - every caller of this function already calls
-   //--- PositionButtons() (which itself calls UpdateHubBackground()) around
-   //--- the same state change, so this was pure duplicate work. Callers now
-   //--- do ONE ChartRedraw() at the very end of their own logic instead of
-   //--- each Apply*MinimizedState() call redrawing separately (up to 3x per
-   //--- click when switching categories - the actual cause of the reported
-   //--- click-lag). See the project's own established lesson on this exact
-   //--- pattern in the POC mouse-move handler above.
-}
 
 void CreateOneButton(string name, string text, color bg)
 {
@@ -2853,282 +2749,7 @@ void CreateOneButton(string name, string text, color bg)
    HubSetBg(name, bg);
 }
 
-void PositionButtons(bool moving=false)
-{
-   //--- FEATURE (v1.08, Item 2): must run before anything below reads
-   //--- g_effBtnWidth/g_effMasterBtnWidth/g_effBtnGap - this is the one
-   //--- function every caller (OnInit, CHARTEVENT_CHART_CHANGE, every
-   //--- master-button category switch) already goes through, so recomputing
-   //--- here keeps the effective sizes correct on every path for free.
-   RecomputeEffectiveSizes();
 
-   //--- BUG-FIX (v1.04, Requirement 1): panel centers horizontally in
-   //--- PanelRightMargin removed entirely (its only purpose was that
-   //--- right-anchor; kept as a dead, misleadingly-named input would be
-   //--- worse than removing it - nothing else in the file referenced it).
-   //--- Still CORNER_LEFT_UPPER (no need to change that), just xStart is now
-   //--- the true center-of-chart calculation instead of an offset from the
-   //--- right edge. Recomputing chartWidth fresh here (already did before)
-   //--- is what makes this auto-recenter on resize - see the
-   //--- CHARTEVENT_CHART_CHANGE handler that already calls PositionButtons().
-   //--- FIX (v1.08): UsableChartWidth() (not the raw chart width) - keeps
-   //--- Hub's centering out of RiskManager EA's reserved top-right zone.
-   int chartWidth = hubWidth;
-   int contentWidth = PanelContentWidth();
-   int xStart = hubLeft;
-
-   //--- ردیف اصلی: سه دکمه‌ی مادر Indicator/Label/Draw کنار هم، توی همون عرض
-   //--- FEATURE (v1.08, Item 2): XSIZE now also set HERE (not just at
-   //--- creation) - previously only CreateButtons() set it once, so a chart
-   //--- resize repositioned the master buttons but never actually shrank
-   //--- them. This is what makes the shrink apply live on resize.
-   ObjectSetInteger(0, BTN_MASTER_INDICATOR, OBJPROP_XDISTANCE, xStart);
-   ObjectSetInteger(0, BTN_MASTER_INDICATOR, OBJPROP_YDISTANCE, hubTop);
-   ObjectSetInteger(0, BTN_MASTER_INDICATOR, OBJPROP_XSIZE, g_effMasterBtnWidth);
-   ObjectSetInteger(0, BTN_MASTER_LABELS, OBJPROP_XDISTANCE, xStart + 1 * (g_effMasterBtnWidth + g_effBtnGap));
-   ObjectSetInteger(0, BTN_MASTER_LABELS, OBJPROP_YDISTANCE, hubTop);
-   ObjectSetInteger(0, BTN_MASTER_LABELS, OBJPROP_XSIZE, g_effMasterBtnWidth);
-   ObjectSetInteger(0, BTN_MASTER_DRAW, OBJPROP_XDISTANCE, xStart + 2 * (g_effMasterBtnWidth + g_effBtnGap));
-   ObjectSetInteger(0, BTN_MASTER_DRAW, OBJPROP_YDISTANCE, hubTop);
-   ObjectSetInteger(0, BTN_MASTER_DRAW, OBJPROP_XSIZE, g_effMasterBtnWidth);
-   // v1.17 (FEAT-052): دکمه‌ی مادر چهارم Theme
-   ObjectSetInteger(0, BTN_MASTER_THEME, OBJPROP_XDISTANCE, xStart + 3 * (g_effMasterBtnWidth + g_effBtnGap));
-   ObjectSetInteger(0, BTN_MASTER_THEME, OBJPROP_YDISTANCE, hubTop);
-   ObjectSetInteger(0, BTN_MASTER_THEME, OBJPROP_XSIZE, g_effMasterBtnWidth);
-
-   //--- BUG-FIX (v1.06) - per Mahmoud: grid must sit to the RIGHT of the 3
-   //--- master buttons, not below them - the old "below" layout wasted a
-   //--- full row of width next to the master buttons whenever the grid was
-   //--- wider than 3 buttons. Grid row 0 now shares the master row's own Y
-   //--- (hubTop); grid row 1 sits directly under row 0 - only 2 total
-   //--- row-heights tall instead of 3 (1 master row + 2 grid rows before).
-   //--- چون فقط یکی از سه‌تا کشو (Indicator/Label/Draw) هم‌زمان باز می‌مونه
-   //--- (mutual exclusion)، گرید هیچ‌وقت با گرید دیگه‌ای هم‌زمان دیده
-   //--- نمی‌شه، پس همه از همون gridXStart/gridRow0Y/gridRow1Y استفاده می‌کنن.
-   int gridXStart = xStart + 4 * (g_effMasterBtnWidth + g_effBtnGap);   // v1.17 (FEAT-052): ۴ دکمه‌ی مادر (قبلاً ۳)
-   int gridRow0Y = hubTop;
-   int gridRow1YTools = gridRow0Y + hubHeight + g_effBtnGap;
-   int gridRow1YLabels = gridRow1YTools;  // v1.16: ردیف دوم گرید لیبل = ردیف دوم بلوک چپ (ارتفاع Master) - قبلاً با LabelBtnHeight=18 یک ردیف بالاتر بود
-
-   // v1.14 (اصلاح): دکمه‌ی Measure - دقیقاً توی فضای خالیِ ردیف۱ (زیر سه دکمه‌ی مادر
-   // Ind+/Label+/Draw-) که قبلاً هیچ آبجکتی نداشت؛ عرضش کل اون فضای خالی رو پر می‌کنه (سه
-   // دکمه‌ی مادر + دو gap بینشون) تا هیچ گپ خالی/بی‌دلیلی نمونه. فقط وقتی Draw باز باشه دیده
-   // می‌شه (ApplyDrawMinimizedState همون تایم‌فریم‌محور که بقیه‌ی ابزارهای Draw دارن رو داره).
-   // v1.17 (FEAT-052): با دکمه‌ی مادر چهارم، «فضای خالیِ زیر دکمه‌های مادر» ۴ دکمه + ۳ gap است؛ RANGE و جایگاه‌های SP2L/BTB
-   // همچنان کل آن را پر می‌کنند (همان قاعده‌ی «بدون جای خالی»). برای برگشت به عرض قبلی: 3 * ... + 2 * ...
-   int measureBtnWidth = 4 * g_effMasterBtnWidth + 3 * g_effBtnGap;
-   ObjectSetInteger(0, BTN_MEASURE, OBJPROP_XDISTANCE, xStart);
-   ObjectSetInteger(0, BTN_MEASURE, OBJPROP_YDISTANCE, gridRow1YTools);
-   ObjectSetInteger(0, BTN_MEASURE, OBJPROP_XSIZE, measureBtnWidth);
-
-   //--- ۸ ابزار رسم، شبکه‌ی ۲ردیفی (TOOL_COUNT=2 ردیف)، افقی جلو می‌ره،
-   //--- سمت راست ۳ دکمه‌ی مادر
-   string toolNames[TOOL_COUNT_ITEMS] = {BTN_FA, BTN_FB, BTN_FC, BTN_FD, BTN_HA, BTN_HB, BTN_PATH, BTN_LINE, BTN_PATH2, BTN_LINE2, BTN_HLINE, BTN_DASH};
-   for(int i = 0; i < TOOL_COUNT_ITEMS; i++)
-   {
-      int row = i % TOOL_COUNT;
-      int col = i / TOOL_COUNT;
-      ObjectSetInteger(0, toolNames[i], OBJPROP_XDISTANCE, gridXStart + col * (g_effBtnWidth + g_effBtnGap));
-      ObjectSetInteger(0, toolNames[i], OBJPROP_YDISTANCE, row == 0 ? gridRow0Y : gridRow1YTools);
-      ObjectSetInteger(0, toolNames[i], OBJPROP_XSIZE, g_effBtnWidth);
-   }
-
-   //--- ۱۶ دکمه‌ی برچسب، شبکه‌ی ۲ردیفی، سمت راست ۳ دکمه‌ی مادر
-   for(int i = 0; i < LABEL_GRID_COUNT; i++)
-   {
-      int row = i % TOOL_COUNT;
-      int col = i / TOOL_COUNT;
-      ObjectSetInteger(0, LabelButtonName(i), OBJPROP_XDISTANCE, gridXStart + col * (g_effLabelBtnWidth + g_effBtnGap));
-      ObjectSetInteger(0, LabelButtonName(i), OBJPROP_YDISTANCE, row == 0 ? gridRow0Y : gridRow1YLabels);
-      ObjectSetInteger(0, LabelButtonName(i), OBJPROP_XSIZE, g_effLabelBtnWidth);
-   }
-   // v1.15: جایگاه‌های ۱۷ و ۱۸ (SP2L, BTB) در فضای خالی زیر سه دکمه‌ی مادر (همان ناحیه‌ای که در تب Draw
-   // دکمه‌ی RANGE می‌گیره) - عرض پنل عوض نمی‌شه. Y همان ردیف RANGE (زیر مادرها با فاصله‌ی gap).
-   {
-      int extraN = LABEL_COUNT - LABEL_GRID_COUNT;
-      int extraGap = g_effBtnGap;
-      int extraW = (measureBtnWidth - (extraN - 1) * extraGap) / extraN;
-      for(int e = 0; e < extraN; e++)
-      {
-         string en = LabelButtonName(LABEL_GRID_COUNT + e);
-         int w = (e == extraN - 1) ? (measureBtnWidth - e * (extraW + extraGap)) : extraW;
-         ObjectSetInteger(0, en, OBJPROP_XDISTANCE, xStart + e * (extraW + extraGap));
-         ObjectSetInteger(0, en, OBJPROP_YDISTANCE, gridRow1YTools);
-         ObjectSetInteger(0, en, OBJPROP_XSIZE, w);
-      }
-   }
-
-   string indicatorBtns[IND_COUNT] = {BTN_POC, BTN_WMAP, BTN_SOB, BTN_NYE, BTN_MTFCP,
-                               BTN_EMA10, BTN_EMA20, BTN_EMA60, BTN_EMA240, PFX+"BTN_HLDAILY", PFX+"BTN_HLWEEKLY", PFX+"BTN_HLMONTHLY", PFX+"BTN_FIBRMULT", PFX+"BTN_FIBMEASURE", PFX+"BTN_SESSLVL", PFX+"BTN_SW"};
-   for(int ind = 0; ind < IND_COUNT; ind++)
-   {
-      if(ind >= IND_GRID_COUNT)
-      {
-         int slot = ind - IND_GRID_COUNT;
-         int stride = 2 * (g_effMasterBtnWidth + g_effBtnGap);
-         ObjectSetInteger(0, indicatorBtns[ind], OBJPROP_XDISTANCE, xStart + slot * stride);
-         ObjectSetInteger(0, indicatorBtns[ind], OBJPROP_YDISTANCE, gridRow1YTools);
-         ObjectSetInteger(0, indicatorBtns[ind], OBJPROP_XSIZE, stride - g_effBtnGap);
-         continue;
-      }
-      int row = ind % TOOL_COUNT;
-      int col = ind / TOOL_COUNT;
-      ObjectSetInteger(0, indicatorBtns[ind], OBJPROP_XDISTANCE, gridXStart + col * (g_effBtnWidth + g_effBtnGap));
-      ObjectSetInteger(0, indicatorBtns[ind], OBJPROP_YDISTANCE, row == 0 ? gridRow0Y : gridRow1YTools);
-      ObjectSetInteger(0, indicatorBtns[ind], OBJPROP_XSIZE, g_effBtnWidth);
-   }
-
-   Theme_PositionButtons(gridXStart, gridRow0Y, gridRow1YTools, xStart);   // v1.17 (FEAT-052): ۷ تم + Original (۲ ردیف × ۴ ستون)
-
-   if(!moving) MigratedColors();
-   UpdateHubBackground();
-}
-
-//+------------------------------------------------------------------+
-//| BUG-FIX (v1.05): number of COLUMNS needed to lay out n items in a |
-//| fixed TOOL_COUNT (=2) rows, filling column-by-column (ceil(n/2)). |
-//+------------------------------------------------------------------+
-int GridCols(int n)
-{
-   return((n + TOOL_COUNT - 1) / TOOL_COUNT);
-}
-
-//+------------------------------------------------------------------+
-//| عرض واقعی محتوا - BUG-FIX (v1.06): حالا مجموع عرض ۳ دکمه‌ی مادر +      |
-//| گرید سمت راستشون (اگه کدوم کشو بازه) - قبلاً max() این دوتا بود چون    |
-//| گرید زیر دکمه‌های مادر می‌اومد؛ الان چون کنار همن، باید جمع بشن نه max. |
-//+------------------------------------------------------------------+
-int PanelContentWidth()
-{
-   return(ComputeContentWidth(g_effBtnWidth, g_effMasterBtnWidth, g_effBtnGap, g_effLabelBtnWidth));
-}
-
-//+------------------------------------------------------------------+
-//| FEATURE (v1.08, Item 2): same math PanelContentWidth() always had, |
-//| pulled out so it can be evaluated for ANY (btnW, masterW, gap)     |
-//| triple - RecomputeEffectiveSizes() below calls it once with the    |
-//| raw inputs (the "full size" baseline) and PanelContentWidth() now  |
-//| calls it with whatever the current effective sizes are.            |
-//+------------------------------------------------------------------+
-// v1.21: same width for all 11 Theme buttons; 3 buttons exactly fill the width of the 4 master buttons (no gap)
-int ThemeBtnW(int masterW, int gap)
-{
-   return((4 * masterW + gap) / 3);
-}
-
-int ComputeContentWidth(int btnW, int masterW, int gap, int labelW)
-{
-   int masterRowWidth = 4 * masterW + 3 * gap;   // v1.17 (FEAT-052): ۴ دکمه‌ی مادر (Indicator/Label/Draw/Theme)
-
-   int gridWidth = 0;
-   if(!gDrawMinimized)
-      gridWidth = GridCols(TOOL_COUNT_ITEMS) * btnW + (GridCols(TOOL_COUNT_ITEMS) - 1) * gap;
-   else if(!gLabelsMinimized)
-      gridWidth = GridCols(LABEL_GRID_COUNT) * labelW + (GridCols(LABEL_GRID_COUNT) - 1) * gap;  // v1.16: عرض مخصوص لیبل (نه btnW)  // v1.15: فقط ۱۶ جایگاه گرید؛ ۲ جایگاه آخر زیر مادرها می‌شینن
-   else if(!gIndicatorsMinimized)
-      gridWidth = GridCols(IND_GRID_COUNT) * btnW + (GridCols(IND_GRID_COUNT) - 1) * gap;
-   else if(!gThemeMinimized)
-      gridWidth = 4 * ThemeBtnW(masterW, gap) + 3 * gap;   // v1.21: ۴ ستون؛ عرض هر دکمه‌ی تم = یک‌سوم عرض چهار دکمه‌ی مادر
-
-   if(gridWidth == 0)
-      return(masterRowWidth); // هیچ کشویی باز نیست - فقط عرض ۴ دکمه‌ی مادر (v1.17 FEAT-052)
-   return(masterRowWidth + gap + gridWidth);
-}
-
-//+------------------------------------------------------------------+
-//| FIX (v1.08, per Mahmoud's live test): RiskManager EA anchors its   |
-//| own panel at the chart's top-right corner (PanelRight=true, width  |
-//| PW=195 - see its own docs). Executive Hub centers across the FULL  |
-//| chart width, unaware of that reserved zone - on a wide chart the   |
-//| centered Hub never reaches that far right anyway, but on a narrow  |
-//| chart it can. This is the single choke point every Hub layout      |
-//| function reads chart width through, instead of calling             |
-//| ChartGetInteger(CHART_WIDTH_IN_PIXELS) directly - it just pretends |
-// Floating panels share chart bounds. Only their positions depend on each other.
-int UsableChartWidth(){
-   return (int)ChartGetInteger(0,CHART_WIDTH_IN_PIXELS,0);
-}
-int eaLeft,eaTop,eaW,eaH,hubBottomLimit;
-bool ReadEaBounds(){
-   int x=0,y=0,w=0,h=0,limit=(int)ChartGetInteger(0,CHART_HEIGHT_IN_PIXELS,0);
-   if(ObjectFind(0,"RM9_TITLEBAR")==0){
-      x=(int)ObjectGetInteger(0,"RM9_TITLEBAR",OBJPROP_XDISTANCE);
-      y=(int)ObjectGetInteger(0,"RM9_TITLEBAR",OBJPROP_YDISTANCE);
-      w=(int)ObjectGetInteger(0,"RM9_TITLEBAR",OBJPROP_XSIZE);
-      h=(int)ObjectGetInteger(0,"RM9_TITLEBAR",OBJPROP_YSIZE);
-      if(ObjectFind(0,"RM9_BG")==0) h+=(int)ObjectGetInteger(0,"RM9_BG",OBJPROP_YSIZE);
-   }
-   if(ObjectFind(0,"RM9_COMPACT")==0) limit=(int)ObjectGetInteger(0,"RM9_COMPACT",OBJPROP_YDISTANCE);
-   bool changed=(x!=eaLeft || y!=eaTop || w!=eaW || h!=eaH || limit!=hubBottomLimit);
-   eaLeft=x;eaTop=y;eaW=w;eaH=h;hubBottomLimit=limit;
-   return changed;
-}
-void AvoidEa(int header,int rows,int gaps){
-   int w=PanelContentWidth()+2*hubPad,h=header+2*hubPad+rows*hubHeight+gaps;
-   int x=hubLeft-hubPad,y=hubTop-header-hubPad,g=HubPx(4);
-   if(eaW<=0 || x+w+g<=eaLeft || x>=eaLeft+eaW+g || y+h+g<=eaTop || y>=eaTop+eaH+g) return;
-   int left=eaLeft-g-w,right=eaLeft+eaW+g,above=eaTop-h-g,below=eaTop+eaH+g;
-   int best=2147483647;
-   if(left>=0){best=x-left;hubLeft=left+hubPad;}
-   if(right+w<=hubWidth && right-x<best){best=right-x;hubLeft=right+hubPad;}
-   if(above>=0 && y-above<best){best=y-above;hubLeft=x+hubPad;hubTop=above+header+hubPad;}
-   if(below+h<=hubBottomLimit && below-y<best){hubLeft=x+hubPad;hubTop=below+header+hubPad;}
-}
-
-//+------------------------------------------------------------------+
-//| FEATURE (v1.08, Item 2): recomputes g_effBtnWidth/g_effMasterBtnWidth/ |
-//| g_effBtnGap from the raw inputs + current chart width + whichever   |
-//| category (if any) is currently expanded (grid width differs per     |
-//| category - Draw's 8 items vs Label's 16 vs Indicator's 9 - so this  |
-//| must be re-run whenever either the chart resizes OR the open        |
-//| category changes; every call site funnels through PositionButtons() |
-//| which already covers both).                                        |
-//+------------------------------------------------------------------+
-void RecomputeEffectiveSizes()
-{
-   ReadEaBounds();
-   hubDpi=HubDpi();
-   hubWidth=UsableChartWidth();
-   hubChartH=(int)ChartGetInteger(0,CHART_HEIGHT_IN_PIXELS,0);
-   hubPad=MathMax(2,HubPx(4));
-   int available=MathMax(1,hubWidth-2*hubPad);
-   int full=MathMax(1,ComputeContentWidth(BtnWidth,MasterBtnWidth,BtnGap,LabelBtnWidth));
-   double scale=hubDpi/96.0;
-   double preferred=MathMin(scale,hubWidth*HubMaxWidthFraction/full);
-   // Keep the original soft minimums unless the chart itself is narrower.
-   int bw=MathMax(HubPx(BTNWIDTH_FLOOR),(int)MathRound(BtnWidth*preferred));
-   int mw=MathMax(HubPx(MASTERBTNWIDTH_FLOOR),(int)MathRound(MasterBtnWidth*preferred));
-   int lw=MathMax(HubPx(LABELBTNWIDTH_FLOOR),(int)MathRound(LabelBtnWidth*preferred));
-   int gap=MathMax(HubPx(BTNGAP_FLOOR),(int)MathRound(BtnGap*preferred));
-   double fit=MathMin(1.0,(double)available/MathMax(1,ComputeContentWidth(bw,mw,gap,lw)));
-   for(int pass=0;pass<16;pass++)
-   {
-      g_effBtnWidth=MathMax(8,(int)MathFloor(bw*fit));
-      g_effMasterBtnWidth=MathMax(12,(int)MathFloor(mw*fit));
-      g_effLabelBtnWidth=MathMax(8,(int)MathFloor(lw*fit));
-      g_effBtnGap=MathMax(1,(int)MathFloor(gap*fit));
-      if(PanelContentWidth()<=available) break;
-      fit*=0.97;
-   }
-   int rows=(gDrawMinimized && gLabelsMinimized && gIndicatorsMinimized && gThemeMinimized) ? 1 : 2;
-   int gaps=(rows-1)*g_effBtnGap;
-   hubHeight=MathMax(6,MathMin(HubPx(BtnHeight),(hubChartH-HubPx(16)-2*hubPad-gaps)/rows));
-   int header=HubPx(16);
-   hubLeft=hubPad+SavedAxis("Hub","X",(hubWidth-PanelContentWidth())/2-hubPad,hubWidth-2*hubPad-PanelContentWidth());
-   hubTop=header+hubPad+SavedAxis("Hub","Y",HubPx(PanelTopY)-header-hubPad,hubBottomLimit-header-2*hubPad-rows*hubHeight-gaps);
-   AvoidEa(header,rows,gaps);
-}
-
-//+------------------------------------------------------------------+
-//| پس‌زمینه‌ی یکپارچه‌ی تیره - طوری که کل مجموعه حس یه داشبورد واحد بده     |
-//| (مثل Risk Manager EA)، نه دکمه‌های ول روی چارت. عنوان بالاش طبق         |
-//| خواسته‌ی Mahmoud کامل حذف شد (فضای لازمش همیشه بیشتر از فاصله‌ی بین     |
-//| ردیف‌ها بود، پس تمیز درنمی‌اومد). ارتفاعش پویاست: بسته به اینکه کدوم    |
-//| کشو (اگه کدوم) بازه، کوتاه یا بلندتر می‌شه.                            |
-//+------------------------------------------------------------------+
-//--- v1.23: raised-button look (Mono). One static 1-2px dark underlay per button, created right after the panel
-//--- background (so it sits UNDER the buttons) and re-synced (position/size/visibility) only when the layout is
-//--- recomputed - no per-tick work. Classic design: nothing is created.
 int HubAllButtons(string &a[])
 {
    string t[TOOL_COUNT_ITEMS] = {BTN_FA, BTN_FB, BTN_FC, BTN_FD, BTN_HA, BTN_HB, BTN_PATH, BTN_LINE, BTN_PATH2, BTN_LINE2, BTN_HLINE, BTN_DASH};
@@ -3147,44 +2768,6 @@ int HubAllButtons(string &a[])
 
 // MT4 already converts point sizes to physical pixels. Fit each actual
 // button after positioning, including the two extra labels and custom theme.
-void HubFitButtons()
-{
-   string names[];
-   int count=HubAllButtons(names);
-   for(int i=0;i<count;i++)
-   {
-      string n=names[i];
-      if(ObjectFind(0,n)<0) continue;
-      ObjectSetInteger(0,n,OBJPROP_YSIZE,hubHeight);
-      int w=(int)ObjectGetInteger(0,n,OBJPROP_XSIZE);
-      int avail=w-MathMin(HubPx(6),w/4);
-      int high=hubHeight-MathMin(HubPx(4),hubHeight/4);
-      string face=ObjectGetString(0,n,OBJPROP_FONT);
-      string txt=ObjectGetString(0,n,OBJPROP_TEXT);
-      // Visibility handlers can set these captions after positioning.
-      if(n==BTN_MASTER_DRAW) txt="Draw −";
-      if(n==BTN_MASTER_LABELS) txt="Label −";
-      if(n==BTN_MASTER_INDICATOR) txt="Ind −";
-      if(n==BTN_MASTER_THEME) txt="Theme −";
-      int pt=(n==BTN_HLINE || n==BTN_THEME_CUSTOM) ? 6 : 7;
-      for(int k=0;k<THEME_COUNT;k++)
-         if(n==Theme_BtnName(k)) { pt=8; break; }
-      for(;pt>1;pt--)
-      {
-         uint tw=0,th=0;
-         if(TextSetFont(face,-10*pt) && TextGetSize(txt,tw,th) && tw>0 && th>0)
-         {
-            if((int)tw<=avail && (int)th<=high) break;
-         }
-         else
-         {
-            double em=pt*hubDpi/72.0;
-            if(StringLen(txt)*em*0.75<=avail && em*1.4<=high) break;
-         }
-      }
-      ObjectSetInteger(0,n,OBJPROP_FONTSIZE,pt);
-   }
-}
 
 void HubDeleteShadows()
 {
@@ -3192,121 +2775,6 @@ void HubDeleteShadows()
    for(int i = 0; i < n; i++) ObjectDelete(0, a[i] + "_SH");
 }
 
-void HubSyncShadows()
-{
-   if(!HubMono()) return;
-   string a[]; int n = HubAllButtons(a);
-   int ex = (g_effBtnGap >= 3) ? 2 : 1;
-   for(int i = 0; i < n; i++)
-   {
-      string sh = a[i] + "_SH";
-      if(ObjectFind(0, sh) < 0)
-      {
-         ObjectCreate(0, sh, OBJ_RECTANGLE_LABEL, 0, 0, 0);
-         ObjectSetInteger(0, sh, OBJPROP_CORNER, CORNER_LEFT_UPPER);
-         ObjectSetInteger(0, sh, OBJPROP_BACK, false);
-         ObjectSetInteger(0, sh, OBJPROP_SELECTABLE, false);
-         ObjectSetInteger(0, sh, OBJPROP_HIDDEN, true);
-         ObjectSetInteger(0, sh, OBJPROP_BORDER_TYPE, BORDER_FLAT);
-         ObjectSetInteger(0, sh, OBJPROP_BGCOLOR, (color)C'122,122,122');
-         ObjectSetInteger(0, sh, OBJPROP_COLOR, (color)C'122,122,122');
-         ObjectSetInteger(0, sh, OBJPROP_ZORDER, PANEL_ZORDER_BG);
-         ObjectSetInteger(0, sh, OBJPROP_XDISTANCE, -3000);   // parked off-screen until its button is visible
-         ObjectSetInteger(0, sh, OBJPROP_YDISTANCE, 0);
-         ObjectSetInteger(0, sh, OBJPROP_XSIZE, 1);
-         ObjectSetInteger(0, sh, OBJPROP_YSIZE, 1);
-      }
-      //--- NEVER touch the shadow's OBJPROP_TIMEFRAMES: flipping it re-orders the object on top of the buttons.
-      //--- Hidden buttons (minimized tab) -> the shadow is simply parked off-screen.
-      if(ObjectFind(0, a[i]) < 0 || ObjectGetInteger(0, a[i], OBJPROP_TIMEFRAMES) == OBJ_NO_PERIODS)
-      {
-         ObjectSetInteger(0, sh, OBJPROP_XDISTANCE, -3000);
-         continue;
-      }
-      ObjectSetInteger(0, sh, OBJPROP_XDISTANCE, (int)ObjectGetInteger(0, a[i], OBJPROP_XDISTANCE));
-      ObjectSetInteger(0, sh, OBJPROP_YDISTANCE, (int)ObjectGetInteger(0, a[i], OBJPROP_YDISTANCE));
-      ObjectSetInteger(0, sh, OBJPROP_XSIZE, (int)ObjectGetInteger(0, a[i], OBJPROP_XSIZE) + 1);
-      ObjectSetInteger(0, sh, OBJPROP_YSIZE, (int)ObjectGetInteger(0, a[i], OBJPROP_YSIZE) + ex);
-   }
-}
-
-void UpdateHubBackground()
-{
-   //--- FIX (v1.08): UsableChartWidth() (not the raw chart width) - see its
-   //--- own comment above for why.
-   int chartWidth = hubWidth;
-   int contentWidth = PanelContentWidth();
-   int xStart = hubLeft;
-
-   int pad = hubPad; // همون فاصله‌ای که بین ردیف‌ها هم هست (BtnGap=4) - یکدست
-
-   int bgX = xStart - pad;
-   int bgY = hubTop - pad;
-   string grip=PFX+"Btn_Grip", reset=PFX+"Btn_Reset";
-   int hh=HubPx(16);
-   if(ObjectFind(0,grip)<0) ObjectCreate(0,grip,OBJ_RECTANGLE_LABEL,0,0,0);
-   ObjectSetInteger(0,grip,OBJPROP_BGCOLOR,HubBgNow());
-   ObjectSetInteger(0,grip,OBJPROP_XDISTANCE,bgX);
-   ObjectSetInteger(0,grip,OBJPROP_YDISTANCE,bgY-hh);
-   ObjectSetInteger(0,grip,OBJPROP_XSIZE,contentWidth+2*pad-hh);
-   ObjectSetInteger(0,grip,OBJPROP_YSIZE,hh);
-   MakeHandle(grip);
-   CreateOneButton(reset,"R",HubBgNow());
-   ObjectSetInteger(0,reset,OBJPROP_XDISTANCE,bgX+contentWidth+2*pad-hh);
-   ObjectSetInteger(0,reset,OBJPROP_YDISTANCE,bgY-hh);
-   ObjectSetInteger(0,reset,OBJPROP_XSIZE,hh);
-   ObjectSetInteger(0,reset,OBJPROP_YSIZE,hh);
-   ObjectSetString(0,reset,OBJPROP_TOOLTIP,"Reset Hub position");
-   int bgWidth = contentWidth + 2 * pad;
-
-   //--- BUG-FIX (v1.06): گرید حالا کنار دکمه‌های مادره نه زیرشون - پس
-   //--- ارتفاع کل همیشه ۲ ردیفه (ردیف۰ = هم‌سطح دکمه‌های مادر، ردیف۱ = فقط
-   //--- زیر گرید)، نه ۳ ردیف (۱ ردیف مادر + ۲ ردیف گرید) مثل قبل. وقتی هیچ
-   //--- کشویی باز نیست، فقط همون ۱ ردیف دکمه‌های مادر می‌مونه.
-   int row1HeightPx = hubHeight + g_effBtnGap; // پیش‌فرض: Draw/Indicator
-   bool anyOpen = true;
-   if(!gDrawMinimized)
-      row1HeightPx = hubHeight + g_effBtnGap;
-   else if(!gLabelsMinimized)
-      row1HeightPx = hubHeight + g_effBtnGap;  // v1.16: دکمه‌های لیبل هم ارتفاع Master
-   else if(!gIndicatorsMinimized)
-      row1HeightPx = hubHeight + g_effBtnGap;
-   else if(!gThemeMinimized)
-      row1HeightPx = hubHeight + g_effBtnGap;   // v1.17 (FEAT-052)
-   else
-      anyOpen = false;
-
-   int bgHeight = hubHeight + pad; // فقط ردیف۰ (هم‌سطح دکمه‌های مادر)
-   if(anyOpen)
-      bgHeight += row1HeightPx; // + ردیف۱ گرید
-   //--- BUG-FIX (v1.07): Mahmoud reported the bottom edge sat flush against
-   //--- the last row of toggle buttons (0px margin) - row1HeightPx already
-   //--- includes BtnGap as the gap BETWEEN row0 and row1, but nothing was
-   //--- added for a bottom margin below row1 itself. Add the same `pad`
-   //--- used at the top, for symmetry.
-   bgHeight += pad;
-
-   //--- باید همیشه قبل از دکمه‌ها ساخته/آپدیت بشه (نه بعدش) - MT4 ترتیب
-   //--- بصری آبجکت‌ها رو بر اساس ترتیب ساخت تعیین می‌کنه
-   if(ObjectFind(0, HUB_BG_NAME) < 0)
-   {
-      ObjectCreate(0, HUB_BG_NAME, OBJ_RECTANGLE_LABEL, 0, 0, 0);
-      ObjectSetInteger(0, HUB_BG_NAME, OBJPROP_CORNER, CORNER_LEFT_UPPER);
-      ObjectSetInteger(0, HUB_BG_NAME, OBJPROP_BACK, false);
-      ObjectSetInteger(0, HUB_BG_NAME, OBJPROP_SELECTABLE, false);
-      ObjectSetInteger(0, HUB_BG_NAME, OBJPROP_HIDDEN, true);
-      ObjectSetInteger(0, HUB_BG_NAME, OBJPROP_BORDER_TYPE, BORDER_FLAT);
-      ObjectSetInteger(0, HUB_BG_NAME, OBJPROP_WIDTH, 1);
-      ObjectSetInteger(0, HUB_BG_NAME, OBJPROP_ZORDER, PANEL_ZORDER_BG);
-   }
-   ObjectSetInteger(0, HUB_BG_NAME, OBJPROP_XDISTANCE, bgX);
-   ObjectSetInteger(0, HUB_BG_NAME, OBJPROP_YDISTANCE, bgY);
-   ObjectSetInteger(0, HUB_BG_NAME, OBJPROP_XSIZE, bgWidth);
-   ObjectSetInteger(0, HUB_BG_NAME, OBJPROP_YSIZE, bgHeight);
-   ObjectSetInteger(0, HUB_BG_NAME, OBJPROP_BGCOLOR, HubBgNow());
-   ObjectSetInteger(0, HUB_BG_NAME, OBJPROP_COLOR, HubBorderNow());
-   HubSyncShadows();   // v1.23: after the bg, before the buttons exist on first call -> stays underneath
-}
 
 void RefreshButtonColors()
 {
@@ -3515,38 +2983,7 @@ void CreateLabelButtons()
    }
 }
 
-void ApplyLabelsMinimizedState()
-{
-   for(int i = 0; i < LABEL_COUNT; i++)
-   {
-      // v1.15: جایگاه خالی در RM_HubLabels.txt = دکمه همیشه مخفی (حتی وقتی تب Label باز است)
-      long tf = (gLabelsMinimized || LabelList[i] == "") ? OBJ_NO_PERIODS : OBJ_ALL_PERIODS;
-      ObjectSetInteger(0, LabelButtonName(i), OBJPROP_TIMEFRAMES, tf);
-   }
-   ObjectSetString(0, BTN_MASTER_LABELS, OBJPROP_TEXT, gLabelsMinimized ? "Label +" : "Label −");
-   HubSetBg(BTN_MASTER_LABELS, gLabelsMinimized ? CLR_INACTIVE_GRAY : HubClrMaster());
-   HubSyncShadows();   // v1.23
-   //--- BUG-FIX (v1.07, lag): see ApplyDrawMinimizedState() - same reasoning.
-}
 
-//+------------------------------------------------------------------+
-//| پایه‌ی هاب اجرایی — فعلاً هیچ دکمه‌ی زیرمجموعه‌ای نداره (ماژول ۱ در    |
-//| دور بعدی: POC + Weekly Map). ساختارش رو از الان آماده می‌کنیم تا با   |
-//| هر ماژول جدید فقط کافیه یه آرایه‌ی جدید به لیست تایم‌فریم‌ها اضافه بشه. |
-//+------------------------------------------------------------------+
-void ApplyIndicatorsMinimizedState()
-{
-   if(gIndicatorsMinimized && (g_fiboArmedRR || g_fiboArmedMeasure)) CancelFiboArm();
-   long tf = gIndicatorsMinimized ? OBJ_NO_PERIODS : OBJ_ALL_PERIODS;
-   string indicatorBtnsAll[IND_COUNT] = {BTN_POC, BTN_WMAP, BTN_SOB, BTN_NYE, BTN_MTFCP,
-                                  BTN_EMA10, BTN_EMA20, BTN_EMA60, BTN_EMA240, PFX+"BTN_HLDAILY", PFX+"BTN_HLWEEKLY", PFX+"BTN_HLMONTHLY", PFX+"BTN_FIBRMULT", PFX+"BTN_FIBMEASURE", PFX+"BTN_SESSLVL", PFX+"BTN_SW"};
-   for(int ind = 0; ind < IND_COUNT; ind++)
-      ObjectSetInteger(0, indicatorBtnsAll[ind], OBJPROP_TIMEFRAMES, tf);
-   ObjectSetString(0, BTN_MASTER_INDICATOR, OBJPROP_TEXT, gIndicatorsMinimized ? "Ind +" : "Ind −");
-   HubSetBg(BTN_MASTER_INDICATOR, gIndicatorsMinimized ? CLR_INACTIVE_GRAY : HubClrMaster());
-   HubSyncShadows();   // v1.23
-   //--- BUG-FIX (v1.07, lag): see ApplyDrawMinimizedState() - same reasoning.
-}
 
 //+------------------------------------------------------------------+
 //| v1.17 (FEAT-052) - Chart Themes                                   |
@@ -3977,56 +3414,7 @@ void Theme_RefreshButtons()
       }
 }
 
-void ApplyThemeMinimizedState()
-{
-   long tf = gThemeMinimized ? OBJ_NO_PERIODS : OBJ_ALL_PERIODS;
-   for(int i = 0; i < THEME_COUNT; i++)
-      ObjectSetInteger(0, Theme_BtnName(i), OBJPROP_TIMEFRAMES, tf);
-   ObjectSetInteger(0, BTN_THEME_CUSTOM, OBJPROP_TIMEFRAMES, tf);   // v1.22
-   ObjectSetInteger(0, BTN_THEME_CSAVE,  OBJPROP_TIMEFRAMES, tf);
-   ObjectSetInteger(0, BTN_THEME_CRESET, OBJPROP_TIMEFRAMES, tf);
-   ObjectSetString(0, BTN_MASTER_THEME, OBJPROP_TEXT, gThemeMinimized ? "Theme +" : "Theme −");
-   HubSetBg(BTN_MASTER_THEME, gThemeMinimized ? CLR_INACTIVE_GRAY : HubClrMaster());
-   HubSyncShadows();   // v1.23
-   //--- (v1.07 lag rule) بدون UpdateHubBackground()/ChartRedraw() - صدازننده‌ها PositionButtons() و یک ChartRedraw() دارند.
-}
 
-//--- شبکه‌ی ۲ ردیف × ۴ ستون، سمت راست ۴ دکمه‌ی مادر: ردیف ۰ = تم ۱..۴، ردیف ۱ = تم ۵..۷ + Original. عرض دکمه‌ها = عرض مؤثر دکمه‌ی لیبل.
-void Theme_PositionButtons(int gridX, int row0Y, int row1Y, int masterX)
-{
-   // v1.21: all 11 buttons same width (one third of the 4-master row); row 1: 1..4 (grid), row 2: 5,6,7 under the masters then 8,9,10,Original (grid)
-   int tw = ThemeBtnW(g_effMasterBtnWidth, g_effBtnGap);
-   for(int i = 0; i < THEME_COUNT; i++)   // v1.22: Original حذف شد؛ جایگاه ۱۱ام برای Custom/S/R
-   {
-      string nm = Theme_BtnName(i);
-      int x, y;
-      if(i < 4)      { x = gridX + i * (tw + g_effBtnGap);         y = row0Y; }
-      else if(i < 7) { x = masterX + (i - 4) * (tw + g_effBtnGap); y = row1Y; }
-      else           { x = gridX + (i - 7) * (tw + g_effBtnGap);   y = row1Y; }
-      ObjectSetInteger(0, nm, OBJPROP_XDISTANCE, x);
-      ObjectSetInteger(0, nm, OBJPROP_YDISTANCE, y);
-      ObjectSetInteger(0, nm, OBJPROP_XSIZE, tw);
-      ObjectSetInteger(0, nm, OBJPROP_YSIZE, hubHeight);
-   }
-   // v1.22: جایگاه ستون ۴م ردیف ۲ = Custom (۴۸٪) + S + R
-   int slotX = gridX + 3 * (tw + g_effBtnGap);
-   int mg = MathMax(1,MathMin(HubPx(2),tw/10));
-   int cW = tw * 48 / 100;
-   int sW = (tw - cW - 2 * mg) / 2;
-   int rW = tw - cW - sW - 2 * mg;
-   ObjectSetInteger(0, BTN_THEME_CUSTOM, OBJPROP_XDISTANCE, slotX);
-   ObjectSetInteger(0, BTN_THEME_CUSTOM, OBJPROP_YDISTANCE, row1Y);
-   ObjectSetInteger(0, BTN_THEME_CUSTOM, OBJPROP_XSIZE, cW);
-   ObjectSetInteger(0, BTN_THEME_CUSTOM, OBJPROP_YSIZE, hubHeight);
-   ObjectSetInteger(0, BTN_THEME_CSAVE, OBJPROP_XDISTANCE, slotX + cW + mg);
-   ObjectSetInteger(0, BTN_THEME_CSAVE, OBJPROP_YDISTANCE, row1Y);
-   ObjectSetInteger(0, BTN_THEME_CSAVE, OBJPROP_XSIZE, sW);
-   ObjectSetInteger(0, BTN_THEME_CSAVE, OBJPROP_YSIZE, hubHeight);
-   ObjectSetInteger(0, BTN_THEME_CRESET, OBJPROP_XDISTANCE, slotX + cW + mg + sW + mg);
-   ObjectSetInteger(0, BTN_THEME_CRESET, OBJPROP_YDISTANCE, row1Y);
-   ObjectSetInteger(0, BTN_THEME_CRESET, OBJPROP_XSIZE, rW);
-   ObjectSetInteger(0, BTN_THEME_CRESET, OBJPROP_YSIZE, hubHeight);
-}
 
 void DisarmLabel()
 {
@@ -4065,6 +3453,7 @@ void PlaceLabel(string text, datetime t, double p)
 void OnChartEvent(const int id, const long &lparam, const double &dparam, const string &sparam)
 {
    if(DragInput(id,lparam,dparam,sparam)) return;
+   if(VEvent(id,(int)lparam,(int)dparam,sparam)) return;
    if(id==CHARTEVENT_MOUSE_MOVE && PreviewActive() && pocState==POC_IDLE){
       gShiftHeld=((int)StringToInteger(sparam)&4)!=0;
       QueuePreview((int)lparam,(int)dparam);
@@ -4085,17 +3474,9 @@ void OnChartEvent(const int id, const long &lparam, const double &dparam, const 
       return;
    }
    if(id==CHARTEVENT_KEYDOWN && lparam==27 && armedLabel!=""){DisarmLabel();return;}
-   if(id==CHARTEVENT_OBJECT_CLICK && sparam==PFX+"Btn_Reset"){
-      ObjectSetInteger(0,sparam,OBJPROP_STATE,false); ResetOrigin("Hub"); PositionButtons(); return;
-   }
+
    if(MigratedEvent(id,(int)lparam,(int)dparam,sparam)) return;
-   //--- FEATURE (v1.01, Feature 4): any click on any Hub-owned object (all
-   //--- share the PFX prefix - master buttons, all Draw/Label/Indicator
-   //--- sub-buttons) resets the idle clock. Deliberately NOT scoped to a
-   //--- single button list, so it stays correct if more Hub buttons are
-   //--- added later without needing to touch this spot again.
-   if(id == CHARTEVENT_OBJECT_CLICK && StringFind(sparam, PFX) == 0)
-      gHubLastInteraction = TimeCurrent();
+
 
    //--- BUG-FIX (v1.02, Bug 3 follow-up; debounced in v1.03 - see
    //--- g_hubNeedsRaise): don't raise the panel synchronously here - just
@@ -4181,7 +3562,7 @@ void OnChartEvent(const int id, const long &lparam, const double &dparam, const 
       return;
    }
 
-   if(id == CHARTEVENT_CHART_CHANGE) { viewPending=true; viewChangedAt=GetTickCount(); return; }
+   if(id == CHARTEVENT_CHART_CHANGE) { VWatch(); viewPending=true; viewChangedAt=GetTickCount(); return; }
 
    if(id == CHARTEVENT_OBJECT_CLICK && (StringFind(sparam, PFX + "Path_") == 0 || StringFind(sparam, PFX + "Path2_") == 0))
    {
@@ -4198,87 +3579,7 @@ void OnChartEvent(const int id, const long &lparam, const double &dparam, const 
       return;
    }
 
-   if(id == CHARTEVENT_OBJECT_CLICK && sparam == BTN_MASTER_DRAW)
-   {
-      ObjectSetInteger(0, BTN_MASTER_DRAW, OBJPROP_STATE, false);
-      skipNextClick = true;
-      gDrawMinimized = !gDrawMinimized;
-      SavePersistedBool("DrawMinimized", gDrawMinimized);
-      // mutual exclusion: فقط یکی از سه کشو هم‌زمان باز می‌مونه - اگه این
-      // یکی رو باز کردیم، اون دوتای دیگه رو ببند (اگه باز بودن)
-      if(!gDrawMinimized)
-      {
-         if(!gLabelsMinimized) { gLabelsMinimized = true; SavePersistedBool("LabelsMinimized", true); ApplyLabelsMinimizedState(); }
-         if(!gIndicatorsMinimized) { gIndicatorsMinimized = true; SavePersistedBool("IndicatorsMinimized", true); ApplyIndicatorsMinimizedState(); }
-         if(!gThemeMinimized) { gThemeMinimized = true; SavePersistedBool("ThemeMinimized", true); ApplyThemeMinimizedState(); }   // v1.17 (FEAT-052)
-      }
-      //--- BUG-FIX (v1.05): width (and thus xStart/background) now depends
-      //--- on which category is open (see PanelContentWidth()) - so
-      //--- switching categories must reposition everything, not just
-      //--- toggle visibility.
-      PositionButtons();
-      ApplyDrawMinimizedState();
-      //--- BUG-FIX (v1.07, lag): single redraw for the whole click, instead
-      //--- of up to 3 (one per Apply*MinimizedState() call) - see those
-      //--- functions' comments.
-      ChartRedraw();
-      return;
-   }
 
-   if(id == CHARTEVENT_OBJECT_CLICK && sparam == BTN_MASTER_LABELS)
-   {
-      ObjectSetInteger(0, BTN_MASTER_LABELS, OBJPROP_STATE, false);
-      skipNextClick = true;
-      gLabelsMinimized = !gLabelsMinimized;
-      SavePersistedBool("LabelsMinimized", gLabelsMinimized);
-      if(!gLabelsMinimized)
-      {
-         if(!gDrawMinimized) { gDrawMinimized = true; SavePersistedBool("DrawMinimized", true); ApplyDrawMinimizedState(); }
-         if(!gIndicatorsMinimized) { gIndicatorsMinimized = true; SavePersistedBool("IndicatorsMinimized", true); ApplyIndicatorsMinimizedState(); }
-         if(!gThemeMinimized) { gThemeMinimized = true; SavePersistedBool("ThemeMinimized", true); ApplyThemeMinimizedState(); }   // v1.17 (FEAT-052)
-      }
-      PositionButtons();
-      ApplyLabelsMinimizedState();
-      ChartRedraw();
-      return;
-   }
-
-   if(id == CHARTEVENT_OBJECT_CLICK && sparam == BTN_MASTER_INDICATOR)
-   {
-      ObjectSetInteger(0, BTN_MASTER_INDICATOR, OBJPROP_STATE, false);
-      skipNextClick = true;
-      gIndicatorsMinimized = !gIndicatorsMinimized;
-      SavePersistedBool("IndicatorsMinimized", gIndicatorsMinimized);
-      if(!gIndicatorsMinimized)
-      {
-         if(!gDrawMinimized) { gDrawMinimized = true; SavePersistedBool("DrawMinimized", true); ApplyDrawMinimizedState(); }
-         if(!gLabelsMinimized) { gLabelsMinimized = true; SavePersistedBool("LabelsMinimized", true); ApplyLabelsMinimizedState(); }
-         if(!gThemeMinimized) { gThemeMinimized = true; SavePersistedBool("ThemeMinimized", true); ApplyThemeMinimizedState(); }   // v1.17 (FEAT-052)
-      }
-      PositionButtons();
-      ApplyIndicatorsMinimizedState();
-      ChartRedraw();
-      return;
-   }
-
-   //--- v1.17 (FEAT-052): دکمه‌ی مادر Theme - چهارمین کشوی هم‌محل (باز شدنش بقیه را می‌بندد و برعکس)
-   if(id == CHARTEVENT_OBJECT_CLICK && sparam == BTN_MASTER_THEME)
-   {
-      ObjectSetInteger(0, BTN_MASTER_THEME, OBJPROP_STATE, false);
-      skipNextClick = true;
-      gThemeMinimized = !gThemeMinimized;
-      SavePersistedBool("ThemeMinimized", gThemeMinimized);
-      if(!gThemeMinimized)
-      {
-         if(!gDrawMinimized) { gDrawMinimized = true; SavePersistedBool("DrawMinimized", true); ApplyDrawMinimizedState(); }
-         if(!gLabelsMinimized) { gLabelsMinimized = true; SavePersistedBool("LabelsMinimized", true); ApplyLabelsMinimizedState(); }
-         if(!gIndicatorsMinimized) { gIndicatorsMinimized = true; SavePersistedBool("IndicatorsMinimized", true); ApplyIndicatorsMinimizedState(); }
-      }
-      PositionButtons();
-      ApplyThemeMinimizedState();
-      ChartRedraw();
-      return;
-   }
 
    //--- v1.17 (FEAT-052): کلیک روی یکی از ۷ دکمه‌ی تم یا Original. فقط روی همین کلیک اجرا می‌شود؛ هیچ تایمر/polling ندارد.
    if(id == CHARTEVENT_OBJECT_CLICK && StringFind(sparam, PFX + "Btn_Theme_") == 0)

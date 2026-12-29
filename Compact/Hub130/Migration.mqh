@@ -1,7 +1,7 @@
 string migratedNames[7]={PFX+"BTN_HLDAILY", PFX+"BTN_HLWEEKLY", PFX+"BTN_HLMONTHLY", PFX+"BTN_FIBRMULT", PFX+"BTN_FIBMEASURE", PFX+"BTN_SESSLVL", PFX+"BTN_SW"};
 bool migratedOwner=false;
 bool CanOwnTools(){
-   return ObjectFind(0,"RM9_TITLEBAR")<0 || ObjectFind(0,"RM9_COMPACT")>=0;
+   return eaW==0 || ObjectFind(0,"RM9_COMPACT")>=0 || ObjectFind(0,"RM9_EA_GRIP")>=0 || missingFrames>0;
 }
 void MigratedButtons(){
    string titles[7]={"D H/L","W H/L","M H/L","R/R","Measure Move","Session","Key Time"};
@@ -22,7 +22,7 @@ void MigratedStop(){
    for(int i=0;i<7;i++) ObjectDelete(0,migratedNames[i]);
 }
 bool IsOnPanel(int x,int y){
-   int left=hubLeft-hubPad;
+
    if(ObjectFind(0,"RM9_COMPACT")==0 && y>=ObjectGetInteger(0,"RM9_COMPACT",OBJPROP_YDISTANCE)) return true;
    if(ObjectFind(0,"RM9_REPORT_FRAME")==0){
       int rx=(int)ObjectGetInteger(0,"RM9_REPORT_FRAME",OBJPROP_XDISTANCE);
@@ -30,14 +30,14 @@ bool IsOnPanel(int x,int y){
       if(x>=rx && x<rx+ObjectGetInteger(0,"RM9_REPORT_FRAME",OBJPROP_XSIZE) &&
          y>=ry && y<ry+ObjectGetInteger(0,"RM9_REPORT_FRAME",OBJPROP_YSIZE)) return true;
    }
-   return (x>=left && x<=left+PanelContentWidth()+2*hubPad && y>=hubTop-hubPad-HubPx(16) && y<=hubTop+2*hubHeight+g_effBtnGap+hubPad)
+   return HubInside(x,y)
        || (x>=eaLeft && x<eaLeft+eaW && y>=eaTop && y<eaTop+eaH);
 }
 void MigratedTick(bool refresh){
    static datetime day=0;
    bool enabled=CanOwnTools();
    if(!enabled){
-      if(migratedOwner){ MigratedStop(); MigratedButtons(); ApplyIndicatorsMinimizedState(); }
+      if(migratedOwner){ MigratedStop(); MigratedButtons(); PositionButtons(); }
       migratedOwner=false;
       return;
    }
@@ -62,11 +62,7 @@ void MigratedTick(bool refresh){
       if(g_sessLvlOn) SessionLevel_BuildWindows();
       MigratedColors();
    }
-   static uint lastNewsRequest=0;
-   if(g_swOn && (lastNewsRequest==0 || GetTickCount()-lastNewsRequest>=20000) && ObjectFind(0,"RM9_COMPACT")>=0){
-      lastNewsRequest=GetTickCount();
-      EventChartCustom(0,124,0,0,"RMH124_NEWS");
-   }
+   // Read the existing news cache without sending events to another program.
    UpdateKeyTimeWindow(); RM_NewsTick(); UpdateSessionWindowsVertical(); SessionLevel_UpdateVertical();
 }
 bool MigratedEvent(int id,int mx,int my,string sp){
@@ -75,7 +71,7 @@ bool MigratedEvent(int id,int mx,int my,string sp){
       for(int i=0;i<7;i++) if(sp==migratedNames[i]){
          ObjectSetInteger(0,sp,OBJPROP_STATE,false);
          if(!CanOwnTools()){Alert("Use Utility in legacy Risk Manager");return true;}
-         gHubLastInteraction=TimeCurrent();
+
          if(i==0){ g_hlDailyOn=!g_hlDailyOn; UpdateDailyHL(); }
          if(i==1){ g_hlWeeklyOn=!g_hlWeeklyOn; UpdateWeeklyHL(); }
          if(i==2){ g_hlMonthlyOn=!g_hlMonthlyOn; UpdateMonthlyHL(); }

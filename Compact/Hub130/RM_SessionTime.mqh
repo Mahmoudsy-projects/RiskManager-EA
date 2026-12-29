@@ -32,8 +32,8 @@
 input int InpServerUtcOffsetMin = 180;   // v107: Server->UTC offset in US-DST/SUMMER (min); 180=UTC+3 (winter=-60 auto), 99999=auto
 
 // نامِ GlobalVariable برای پایدارسازیِ آفست + زمانِ تیکی که باهاش کالیبره شد.
-#define ST_GV_OFFSET_KEY "RM_SrvUtcOffsetSec"
-#define ST_GV_TICK_KEY   "RM_SrvUtcOffsetTick"
+#define ST_GV_OFFSET_KEY "H130_SrvUtcOffsetSec"
+#define ST_GV_TICK_KEY   "H130_SrvUtcOffsetTick"
 
 //+------------------------------------------------------------------+
 //| قاعده‌ی رسمیِ US DST — یکسان در هر سه پیاده‌سازیِ قبلی (تأیید‌شده).    |
