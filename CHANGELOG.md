@@ -1,5 +1,9 @@
 # MT4 Compact
 
+## 2026-12-29 · EA 123 + Hub 1.30 · approved locally
+EA 123 adds DPI-aware initial clearance for the Hub toggle while respecting saved positions. Reset the EA position with R to use the new default. No trading changes. [Persian guide](Compact/Release-FA.md) and [verification](Compact/Verification-v123-FA.md).
+
+
 ## Hub 1.30 · local preview for EA 122
 Vertical accordion with paged overflow, a manual HUB + toggle and chart-local AUTO_DOCK / FREE_FLOAT. Standalone starts at the upper right when no position exists. Removed idle collapse and outbound news refresh requests. News uses existing cache data. [Guide and validation](Compact/Hub130/Guide-FA.md) · [1.29 inventory](Compact/Hub130/Inventory.md). No EA changes.
 
