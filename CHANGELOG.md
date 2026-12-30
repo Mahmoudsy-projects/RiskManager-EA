@@ -1,5 +1,8 @@
 # MT4 Compact
 
+## Hub 1.33 · Selection colors
+Selected items use blue across all five categories. Category headers, inactive swatches and chart drawing colors retain their original palettes.
+
 ## EA 125 · Spread display
 Header S shows Ask minus Bid. Gold USD thresholds 0.50/0.70 USD, major FX pairs 1.2/2.0 pips. These are visual presets, not broker limits. SpreadWhiteMax and SpreadOrangeMax override them per chart. Other instruments show points in gray until both limits are supplied. No trading filters.
 
