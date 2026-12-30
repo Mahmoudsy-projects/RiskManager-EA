@@ -1,5 +1,8 @@
 # MT4 Compact
 
+## Hub 1.34 · Rectangle previews
+Shade and Rectangle share the latest-pointer timer. Move only the second corner on changed samples. Defer history slices during preview. Final click coordinates and drawing styles are unchanged.
+
 ## Hub 1.33 · Selection colors
 Selected items use blue across all five categories. Category headers, inactive swatches and chart drawing colors retain their original palettes.
 
