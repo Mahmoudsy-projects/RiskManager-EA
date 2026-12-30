@@ -1,5 +1,8 @@
 # MT4 Compact
 
+## EA 125 · Spread display
+Header S shows Ask minus Bid. Gold USD thresholds 0.50/0.70 USD, major FX pairs 1.2/2.0 pips. These are visual presets, not broker limits. SpreadWhiteMax and SpreadOrangeMax override them per chart. Other instruments show points in gray until both limits are supplied. No trading filters.
+
 ## Hub 1.32 · Tools
 Tools follows Indicators. R/R and Measure Move retain their original object IDs and drawing handlers.
 

@@ -22,14 +22,55 @@ bool CompactHit(int x,int y){
    return InsideBox(x,y,(int)ObjectGetInteger(0,bg,OBJPROP_XDISTANCE),top-SC(20),
       (int)ObjectGetInteger(0,bg,OBJPROP_XSIZE),(int)ObjectGetInteger(0,bg,OBJPROP_YSIZE)+SC(20));
 }
+// Display only. Overrides use the unit shown in the tooltip.
+input double SpreadWhiteMax=0;  // 0 = preset
+input double SpreadOrangeMax=0; // 0 = preset
+color SpreadTint(double value,double normal,double high){
+   if(normal<=0 || high<=normal) return clrSilver;
+   if(value<=normal) return clrWhite;
+   return value<=high?clrOrange:clrRed;
+}
+void PaintSpread(){
+   string label=P+"L_SPREAD";
+   if(ObjectFind(0,label)<0) return;
+   string sym=Symbol();
+   StringToUpper(sym);
+   bool gold=StringFind(sym,"XAUUSD")>=0 || StringFind(sym,"GOLD")>=0;
+   string currencies="|USD|EUR|JPY|GBP|AUD|CAD|CHF|NZD|";
+   string baseCcy=SymbolInfoString(Symbol(),SYMBOL_CURRENCY_BASE);
+   string quoteCcy=SymbolInfoString(Symbol(),SYMBOL_CURRENCY_PROFIT);
+   bool fx=StringLen(baseCcy)==3 && StringLen(quoteCcy)==3 &&
+      StringFind(currencies,"|"+baseCcy+"|")>=0 && StringFind(currencies,"|"+quoteCcy+"|")>=0;
+   double unit=gold?1.0:fx?(quoteCcy=="JPY"?0.01:0.0001):Point;
+   double normal=gold?0.50:fx?1.2:0;
+   double high=gold?0.70:fx?2.0:0;
+   if(SpreadWhiteMax>0) normal=SpreadWhiteMax;
+   if(SpreadOrangeMax>0) high=SpreadOrangeMax;
+   MqlTick tick;
+   bool valid=unit>0 && SymbolInfoTick(Symbol(),tick) && tick.bid>0 && tick.ask>=tick.bid;
+   int decimals=gold?Digits:fx?MathMax(0,Digits-(quoteCcy=="JPY"?2:4)):0;
+   double value=valid?NormalizeDouble((tick.ask-tick.bid)/unit,decimals):0;
+   string text=valid?"S "+DoubleToString(value,decimals):"S --";
+   color tint=valid?SpreadTint(value,normal,high):clrSilver;
+   if(ObjectGetString(0,label,OBJPROP_TEXT)==text && ObjectGetInteger(0,label,OBJPROP_COLOR)==tint) return;
+   ObjectSetString(0,label,OBJPROP_TEXT,text);
+   FitCell(label,text);
+   ObjectSetInteger(0,label,OBJPROP_COLOR,tint);
+   string units=gold?"USD":fx?"pips":"points";
+   string limits=normal>0 && high>normal?StringFormat(" | white <= %g | orange <= %g | red above",normal,high):" | set both spread limits";
+   ObjectSetString(0,label,OBJPROP_TOOLTIP,"Spread ("+units+")"+limits);
+}
 void CompactHeader(string key,int x,int y,int w){
    string n=P+key+"_GRIP";
    RectC(n,x,y,w-SC(42),SC(21),TH_TITLEBAR,CORNER_LEFT_UPPER);
    MakeHandle(n);
    if(key=="EA"){
+      RectC(P+"SPREAD_BG",x+SC(19),y+SC(1),w-SC(62),SC(19),C'32,35,39',0);
+      LblCC(P+"L_SPREAD",x+SC(19),y,w-SC(62),SC(21),"--",clrSilver,8,true);
+      PaintSpread();
       // Six decorative dots below the existing grip's hit-test priority.
       int dot=SC(2),pitch=SC(5);
-      int cx=x+(w-SC(42)-dot)/2,cy=y+(SC(21)-dot-pitch)/2;
+      int cx=x+SC(10),cy=y+(SC(21)-dot-pitch)/2;
       for(int i=0;i<6;i++){
          string mark=n+"_DOT"+(string)i;
          RectC(mark,cx+(i%3-1)*pitch,cy+(i/3)*pitch,dot,dot,TH_NEUTRAL);

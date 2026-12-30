@@ -3466,6 +3466,7 @@ void OnTimer()
 {
    ulong t0 = GetMicrosecondCount();
    RM_OnTimerImpl();
+   PaintSpread();
    RM_PerfRecord(1, GetMicrosecondCount() - t0);
 }
 
