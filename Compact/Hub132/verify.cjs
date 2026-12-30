@@ -22,7 +22,7 @@ for(dpi of [96,120,144,192]){
  g_effBtnGap=HubPx(4)
  for(let width of [240,340,475,720,1350])for(let height of [200,370,600,900]){
   hubWidth=width;hubBottomLimit=height
-  for(folded of [true,false])for(let rows of [4,17,20,22]){
+  for(folded of [true,false])for(let rows of [5,7,18,23]){
    eaLeft=eaTop=eaW=eaH=0;attached=false;check(rows)
    assert.equal(hubLeft,hubWidth-HubPx(110)-HubPx(8))
    check(rows,10,5);assert.equal(hubLeft,10)
@@ -37,7 +37,7 @@ for(dpi of [96,120,144,192]){
   }
  }
 }
-const main=read('ExecutiveHub_v1.31.mq4'),old=read('../Hub129/ExecutiveHub_v1.29.mq4')
+const main=read('ExecutiveHub_v1.32.mq4'),old=read('../Hub131/ExecutiveHub_v1.31.mq4')
 assert.equal(main.match(/int HubAllButtons[^]*?\n}/)[0],old.match(/int HubAllButtons[^]*?\n}/)[0])
 assert(!/CancelDrawing|CancelFiboArm|DisarmLabel|OrderModify|OrderSend/.test(ui+dock))
 assert(!/EventChartCustom/.test(read('Migration.mqh')))
@@ -46,26 +46,30 @@ console.log(cases+' geometry checks passed; button inventory, inputs and UI isol
 
 // Execute the same row selection and chart-object reads with stub MQL primitives.
 const TOOL_COUNT_ITEMS=12,THEME_COUNT=10,LABEL_COUNT=18,IND_COUNT=16,LabelList=Array(18).fill('x')
-const VMaster=i=>['Indicators','Labels','Drawing','Theme'][i]
+const IsSection=x=>String(x).startsWith('section'),GroupId=i=>'section'+i, VMaster=i=>['Indicators','Tools','Labels','Drawing','Theme'][i]
 let chosen=-1
 const VActive=()=>chosen
-const build=eval(ui.match(/int VRows[^]*?\n}/)[0].replace(/int VRows.*\{/,'function VRows(all,rows){').replace(/\bint /g,'let ')+'\nVRows')
+const build=eval(ui.match(/int VRows[^]*?\n}/)[0].replace(/int VRows.*\{/,'function VRows(all,rows){').replace(/\bint /g,'let ').replace('order[14]={','order=[').replace('8,4};','8,4];')+'\nVRows')
 const ids=Array.from({length:64},(_,i)=>i)
 const seen=new Set()
-for(chosen=-1;chosen<=3;chosen++){
- const rows=[];assert.equal(build(ids,rows),[4,20,22,17,17][chosen+1])
- assert.deepEqual(rows.filter(x=>typeof x==='string'),[0,1,2,3].map(VMaster))
+for(chosen=-1;chosen<=4;chosen++){
+ const rows=[];assert.equal(build(ids,rows),[5,23,7,23,18,18][chosen+1])
+ assert.deepEqual(rows.filter(x=>typeof x==='string'&&!x.startsWith('section')),[0,1,2,3,4].map(VMaster))
  rows.forEach(x=>seen.add(x))
+ if(chosen===0)assert.deepEqual(rows.filter(Number.isInteger),[48,49,50,51,57,58,59,62,63,53,54,55,56,52])
+ if(chosen===1)assert.deepEqual(rows.filter(Number.isInteger),[60,61])
  for(let slots=2;slots<25;slots++){
-   let at=0,per=rows.length>slots?slots-1:rows.length,visited=new Set()
-   for(let n=0;n<rows.length;n++){
-     rows.slice(at,at+per).forEach(x=>visited.add(x))
-     at=at+per>=rows.length?0:Math.min(rows.length-per,at+per)
-   }
-   assert.equal(visited.size,rows.length)
+   const page=eval('(function(rows,totalRows,perPage,pageStart){let prevStart,nextStart;'+ui.slice(ui.indexOf('if(perPage==1)'),ui.indexOf('int x=hubLeft+hubPad')).replace('int starts[81]','let starts=[]').replaceAll('int ','let ')+'return [rows.slice(pageStart,starts[current+1]),nextStart,prevStart]})')
+   let at=0,seenRows=[],last=0
+   do{
+     let [part,next,prev]=page([...rows],rows.length,rows.length>slots?slots-1:rows.length,at)
+     if(at)assert.equal(prev,last)
+     assert(!IsSection(part.at(-1)));seenRows.push(...part);last=at;at=next
+   }while(at&&seenRows.length<=rows.length)
+   assert.deepEqual(seenRows,slots===2?rows.filter(x=>!IsSection(x)):rows)
  }
 }
-assert.equal(seen.size,64)
+assert.equal(seen.size,69)
 const AUTO_DOCK=0,FREE_FLOAT=1
 let missingFrames=0,HubPositionMode=0,hubChartH=650
 const rects={}
@@ -87,16 +91,16 @@ check(20,400,40);assert.equal(hubLeft,400)
 assert.equal(read('Levels.mqh'),read('../Hub129/Levels.mqh'))
 assert.equal(read('RM_News.mqh'),read('../Hub129/RM_News.mqh'))
 assert.equal(main.match(/int OnCalculate\([^]*?\n}/)[0],old.match(/int OnCalculate\([^]*?\n}/)[0])
-console.log('All 64 control slots, navigation, attach/recreate/remove, free position, OnCalculate and unchanged tool modules passed')
+console.log('All 69 control slots, navigation, attach/recreate/remove, free position, OnCalculate and unchanged tool modules passed')
 
 assert(!ui.includes('Hub130Group'))
 assert(ui.match(/void VInit[^]*?\n}/)[0].includes('VHome();'))
-let gIndicatorsMinimized,gLabelsMinimized,gDrawMinimized,gThemeMinimized,pageStart,foldedFlag
+let toolsOpen,gIndicatorsMinimized,gLabelsMinimized,gDrawMinimized,gThemeMinimized,pageStart,foldedFlag
 let toggleCode=ui.match(/void VToggle[^]*?\n}/)[0].split('GlobalVariableSet')[0]+'}'
 const actions=eval((ui.slice(ui.indexOf('void VCategory'),ui.indexOf('void VInit'))+toggleCode).replaceAll('void ','function ').replace('int active','active')+';({VCategory,VToggle})')
-for(let c=0;c<4;c++){
+for(let c=0;c<5;c++){
  folded=false;pageStart=4;actions.VCategory(c);actions.VToggle();actions.VToggle()
  assert.equal(folded,false);assert.equal(pageStart,0)
- assert(gIndicatorsMinimized&&gLabelsMinimized&&gDrawMinimized&&gThemeMinimized)
+ assert(!toolsOpen&&gIndicatorsMinimized&&gLabelsMinimized&&gDrawMinimized&&gThemeMinimized)
 }
-console.log('Home reset passed for all four categories')
+console.log('Home reset passed for all five categories')

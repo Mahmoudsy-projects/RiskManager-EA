@@ -1,20 +1,23 @@
 // Layout only. Keep each original button name and its existing click handler.
+bool toolsOpen=false;
 string VMaster(int i){
    if(i==0) return BTN_MASTER_INDICATOR;
-   if(i==1) return BTN_MASTER_LABELS;
-   if(i==2) return BTN_MASTER_DRAW;
+   if(i==1) return VName("Tools");
+   if(i==2) return BTN_MASTER_LABELS;
+   if(i==3) return BTN_MASTER_DRAW;
    return BTN_MASTER_THEME;
 }
 int VActive(){
    if(!gIndicatorsMinimized) return 0;
-   if(!gLabelsMinimized) return 1;
-   if(!gDrawMinimized) return 2;
-   if(!gThemeMinimized) return 3;
+   if(toolsOpen) return 1;
+   if(!gLabelsMinimized) return 2;
+   if(!gDrawMinimized) return 3;
+   if(!gThemeMinimized) return 4;
    return -1;
 }
 void VCategory(int active){
-   gIndicatorsMinimized=active!=0;gLabelsMinimized=active!=1;
-   gDrawMinimized=active!=2;gThemeMinimized=active!=3;
+   gIndicatorsMinimized=active!=0;toolsOpen=active==1;gLabelsMinimized=active!=2;
+   gDrawMinimized=active!=3;gThemeMinimized=active!=4;
 }
 // Navigation only. Tool state and floating coordinates are independent.
 void VHome(){
@@ -53,6 +56,7 @@ void GroupLabels(){
 }
 string vExtras[6]={"Grip","Reset","Fold","Open","Prev","Next"};
 void VRemove(){
+   ObjectDelete(0,VMaster(1));
    for(int j=0;j<4;j++) ObjectDelete(0,GroupId(j));
    for(int i=0;i<6;i++) ObjectDelete(0,VName(vExtras[i]));
 }
@@ -117,13 +121,13 @@ void VExtra(string id,string caption,int x,int y,int w,int h){
 int VRows(string &all[],string &rows[]){
    int count=0,active=VActive();
    int themes=TOOL_COUNT_ITEMS+5,labels=themes+THEME_COUNT+3,ind=labels+LABEL_COUNT;
-   for(int c=0;c<4;c++){
+   for(int c=0;c<5;c++){
       rows[count++]=VMaster(c);
       if(active!=c) continue;
       if(c==0){
          // HubAllButtons offsets: base indicators, then the seven migrated controls.
-         int order[16]={0,1,2,3,9,10,11,14,15,5,6,7,8,4,12,13};
-         for(int k=0;k<16;k++){
+         int order[14]={0,1,2,3,9,10,11,14,15,5,6,7,8,4};
+         for(int k=0;k<14;k++){
             if(k==0) rows[count++]=GroupId(0);
             if(k==7) rows[count++]=GroupId(1);
             if(k==9) rows[count++]=GroupId(2);
@@ -132,10 +136,15 @@ int VRows(string &all[],string &rows[]){
          }
          continue;
       }
-      int start=c==1?labels:c==2?0:themes;
-      int end=c==1?ind:c==2?TOOL_COUNT_ITEMS+1:labels;
+      if(c==1){
+         rows[count++]=all[ind+12];
+         rows[count++]=all[ind+13];
+         continue;
+      }
+      int start=c==2?labels:c==3?0:themes;
+      int end=c==2?ind:c==3?TOOL_COUNT_ITEMS+1:labels;
       for(int j=start;j<end;j++){
-         if(c==1 && LabelList[j-labels]=="") continue;
+         if(c==2 && LabelList[j-labels]=="") continue;
          rows[count++]=all[j];
       }
    }
@@ -167,6 +176,8 @@ void PositionButtons(bool moving=false){
    visibleCount=0;
    for(int i=0;i<count;i++) VHide(all[i]);
    for(int i=0;i<6;i++) VHide(VName(vExtras[i]));
+   CreateOneButton(VMaster(1),"Tools",HubClrInactive());
+   VHide(VMaster(1));
    GroupLabels();
    VHide(HUB_BG_NAME);
    if(boxW<3 || boxH<3) return;
@@ -183,8 +194,8 @@ void PositionButtons(bool moving=false){
    VExtra("Reset","R",hubLeft+boxW-2*side,hubTop,side,headH);
    ObjectSetString(0,VName("Reset"),OBJPROP_TOOLTIP,attached?"First page":"Reset floating position");
    VExtra("Fold","-",hubLeft+boxW-side,hubTop,side,headH);
-   string titles[4]={"Indicators","Labels","Drawing","Theme"};
-   for(int k=0;k<4;k++){
+   string titles[5]={"Indicators","Tools","Labels","Drawing","Theme"};
+   for(int k=0;k<5;k++){
       bool active=VActive()==k;
       ObjectSetString(0,VMaster(k),OBJPROP_TEXT,titles[k]+(active?"  -":"  +"));
       HubSetBg(VMaster(k),active?HubClrMaster():HubClrInactive());
@@ -257,7 +268,7 @@ bool VEvent(int id,int x,int y,string sp){
    }
    if(id!=CHARTEVENT_OBJECT_CLICK) return false;
    int category=-1;
-   for(int i=0;i<4;i++) if(sp==VMaster(i)) category=i;
+   for(int i=0;i<5;i++) if(sp==VMaster(i)) category=i;
    bool owned=false;
    for(int i=0;i<6;i++) if(sp==VName(vExtras[i])) owned=true;
    if(!owned && category<0) return sp==HUB_BG_NAME || IsSection(sp);
@@ -267,7 +278,7 @@ bool VEvent(int id,int x,int y,string sp){
    if(sp==VName("Open") || sp==VName("Fold")){ VToggle(); return true; }
    if(category>=0){
       VCategory(VActive()==category?-1:category);
-      pageStart=slotCount>=6?0:category;
+      pageStart=VActive()<0?0:category+1;
    }else if(sp==VName("Reset")){if(!attached) ResetOrigin("Hub130");pageStart=0;}
    else if(sp==VName("Next")) pageStart=nextStart;
    else if(sp==VName("Prev")) pageStart=prevStart;

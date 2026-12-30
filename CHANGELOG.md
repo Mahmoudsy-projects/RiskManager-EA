@@ -1,5 +1,8 @@
 # MT4 Compact
 
+## Hub 1.32 · Tools
+Tools follows Indicators. R/R and Measure Move retain their original object IDs and drawing handlers.
+
 ## Hub 1.32 · Indicators
 Static levels, key times, dynamic levels and multi-timeframe controls use non-clickable headings. Single-slot pages prioritize controls.
 
