@@ -1,5 +1,8 @@
 # MT4 Compact
 
+## EA 125 + Hub 1.34 · Approved UI
+[Persian guide](Compact/Release-FA.md) · [PDF](docs/guide/MT4-Compact-v125-Hub1.34-FA.pdf) · [Verification](Compact/Verification-v125-FA.md). Previous archive EA 124 + Hub 1.31.
+
 ## Hub 1.34 · Rectangle previews
 Shade and Rectangle share the latest-pointer timer. Move only the second corner on changed samples. Defer history slices during preview. Final click coordinates and drawing styles are unchanged.
 

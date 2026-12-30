@@ -4,15 +4,15 @@ A risk-management and trade-discipline toolkit for MetaTrader. It is **not** a t
 
 | Component | Platform | Version | Folder |
 |---|---|---|---|
-| RiskManager EA | MT4 | v124 | `Compact/EA124/` |
+| RiskManager EA | MT4 | v125 | `Compact/EA125/` |
 | Strategy list data | MT4 | v107 | `MT4/MQL4_Files/` |
-| Executive Hub (indicator) | MT4 | v1.31 | `Compact/Hub131/` |
+| Executive Hub (indicator) | MT4 | v1.34 | `Compact/Hub134/` |
 | RiskManager EA | MT5 | v75.19 | `MT5/RiskManager_EA_MT5/` |
 | Executive Hub (indicator) | MT5 | v1.17 | `MT5/ExecutiveHub_MT5/` |
 
 ## MT4 Compact
 
-EA v124 and Hub v1.31 are the user-approved UI pair. [Persian installation and rollback guide](Compact/Release-FA.md). [Verification notes](Compact/Verification-v124-FA.md). Open Risk and Floating switch to shorter captions or two lines on narrower charts. Manage follows the chart symbol. Manual Break Even supports ALL, BY TRADE and BY CHART. The vertical Hub supports AUTO_DOCK and FREE_FLOAT. Drag the six-dot EA grip to move both docked panels. Hub opens on the four collapsed categories. [Hub guide](Compact/Hub131/Guide-FA.md). Full trade execution regression remains unverified.
+EA v125 and Hub v1.34 are the user-approved UI pair. [Persian installation and rollback guide](Compact/Release-FA.md). [Verification notes](Compact/Verification-v125-FA.md). Open Risk and Floating switch to shorter captions or two lines on narrower charts. Manage follows the chart symbol. Manual Break Even supports ALL, BY TRADE and BY CHART. The vertical Hub supports AUTO_DOCK and FREE_FLOAT. Drag the six-dot EA grip to move both docked panels. Hub opens on the five collapsed categories. [Hub guide](Compact/Hub134/Guide-FA.md). Reports match Utility height. The spread badge uses configurable thresholds. Tools contains R/R and Measure Move. Blue marks active items. Shade and Rectangle previews follow the latest pointer position. Full trade execution regression remains unverified.
 
 ## Earlier milestones
 The Key Time WINDOW changes are in MT4 EA **v112** and MT5 EA **v75.19**. MT5 compilation and terminal validation remain pending.
@@ -26,8 +26,8 @@ Both MT4 builds compiled with **0 errors and 0 warnings**. Geometry checks cover
 2026-11-22: MT4 EA **v111** (Half Close BY TRADE / ACTIVE CHART updates) was **compiled, tested, and in daily use**, as explicitly confirmed by Mahmoud on 2026-11-22. MT4 Hub **1.23**, MT5 EA **v75.17** and MT5 Hub **1.17** were compiled and tested by Mahmoud on 2026-11-19 (confirmed by the author; see `New-Graphic-Design/CHANGELOG.md`).
 
 ## Install (MT4)
-1. Copy Compact/EA124 to MQL4/Experts/RM Compact 124 and compile RiskManager_EA_v124.mq4.
-2. Copy Compact/Hub131 to MQL4/Indicators/RM Compact 131 and compile ExecutiveHub_v1.31.mq4.
+1. Copy Compact/EA125 to MQL4/Experts/RM Compact 125 and compile RiskManager_EA_v125.mq4.
+2. Copy Compact/Hub134 to MQL4/Indicators/RM Compact 134 and compile ExecutiveHub_v1.34.mq4.
 3. For fresh installs only, copy MT4/MQL4_Files/RM_StrategySetups.txt into MQL4/Files if absent. Preserve existing data.
 
 ## Install (MT5, hedging account)
@@ -38,7 +38,7 @@ Both MT4 builds compiled with **0 errors and 0 warnings**. Geometry checks cover
 
 ## Docs
 - `docs/changelogs/` — one changelog per version (Persian).
-- Persian user guides: [MT4 Compact v124 / Hub 1.31](docs/guide/MT4-Compact-v124-Hub1.31-FA.pdf) and [MT5 v75.19 / Hub 1.17](docs/guide/RiskManager_Workstation_UserGuide_FA_MT5_v75.19_Hub1.17.pdf). Older PDFs are kept for history.
+- Persian user guides: [MT4 Compact v125 / Hub 1.34](docs/guide/MT4-Compact-v125-Hub1.34-FA.pdf) and [MT5 v75.19 / Hub 1.17](docs/guide/RiskManager_Workstation_UserGuide_FA_MT5_v75.19_Hub1.17.pdf). Older PDFs are kept for history.
 - `docs/reports/` — delivery reports.
 
 ## Tags
