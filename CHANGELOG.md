@@ -1,5 +1,8 @@
 # MT4 Compact
 
+## EA 125 · Reports
+Reports default to the Utility top and match its scaled height. Saved drag positions take priority. Width, selectors and statistics are unchanged.
+
 ## EA 124 + Hub 1.31 · local archive
 The EA header now has a six-dot grip. Hub opens on its home page with all categories collapsed and identifies the draggable header in free mode. [Persian guide](Compact/Release-FA.md) · [Validation](Compact/Verification-v124-FA.md).
 
