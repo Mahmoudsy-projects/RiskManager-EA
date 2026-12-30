@@ -1,5 +1,8 @@
 # MT4 Compact
 
+## Hub 1.32 · Indicators
+Static levels, key times, dynamic levels and multi-timeframe controls use non-clickable headings. Single-slot pages prioritize controls.
+
 ## EA 125 · Reports
 Reports default to the Utility top and match its scaled height. Saved drag positions take priority. Width, selectors and statistics are unchanged.
 
