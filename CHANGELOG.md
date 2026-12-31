@@ -1,3 +1,9 @@
+## MT4 EA 132 and Executive Hub 1.44
+
+MT4 EA 132 adds in-chart rules, trade management and journal categories, strategy-specific setups, CSV and HTML export guidance, and cleanup of obsolete Auto Trail previews. Executive Hub 1.44 adds a three-range Volume Profile with nearest closed-bar selection, moving average modes and session-based SOB controls. MTF candles are now in [Technical Hub](https://github.com/Mahmoudsy-projects/TECHNICAL-HUB).
+
+Executive Hub exposes 39 inputs. Review the 30 fixed defaults in Compact/Hub144/hidden-defaults.txt before reusing presets.
+
 # MT4 Compact
 
 ## EA 124 + Hub 1.31 · local archive
