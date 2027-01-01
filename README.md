@@ -1,4 +1,13 @@
-# RiskManager Workstation
+# Trader OS
+
+[MT4 installer 1.48](Releases/TraderOS-1.48.zip) · [Source](TraderOS/MT4/1.48) · [راهنمای فارسی](TraderOS/MT4/1.48/GUIDE-FA.md)
+
+Copy MQL4 and templates into the MT4 data folder. Attach TraderOS_v1.48 to a regular chart and choose **Trading** or **Backtest**. The default prompt waits for your selection on terminal restart, so trade management stays paused until you choose. Set AskOnAttach to false to start the configured workspace directly. Trading can manage real orders when permitted.
+
+The optional TraderOS-Trading-1.48 template loads Trading, Executive Hub and Technical Hub together on a clean chart. It replaces the chart layout. Avoid duplicate managers. Test on a demo account first.
+
+## Component archive
+
 
 A risk-management and trade-discipline toolkit for MetaTrader. It is **not** a trading strategy and generates no buy/sell signals; the trader makes every trade decision.
 
